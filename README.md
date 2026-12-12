@@ -27,7 +27,7 @@ The games are played with real cards at the table; this app is the score sheet. 
 ## Cambo
 
 - **Each round** — enter every player's card total (A 1, 2–10 as marked, J 11, Q 12, black K 20, red K 0) and who called Cambo, or *No one* if the deck ran out. The scores preview as you type.
-- **Scoring** — everyone scores their card total. The caller scores **0** if they have the lowest total (a tie counts), otherwise their total **+10**.
+- **Scoring** — if the caller has the lowest total (a tie counts), they score **0** and everyone else scores their card total. If the caller isn't lowest, they score their total **+10** and everyone else scores **0**. If nobody called (the deck ran out), everyone scores their total.
 - **Winning** — set the target when you start (default 100). When someone reaches it, the game ends and the **lowest** score wins.
 - **Rounds table** — every round with who called, each player's points and running total. Click a round to edit or delete it.
 

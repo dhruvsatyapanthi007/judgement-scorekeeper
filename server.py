@@ -202,12 +202,18 @@ CB_DEFAULT_TARGET = 100
 
 
 def cb_points(totals, caller):
-    """Cambo: everyone scores their card total. The caller scores 0 if their total is the lowest
-    (a tie counts), otherwise their total + 10. Returns (points, caller_ok, lowest players)."""
+    """Cambo: if the caller is lowest (a tie counts) they score 0 and everyone else their card total.
+    If the caller isn't lowest they score their total + 10 and everyone else 0. Nobody called: everyone
+    scores their total. Returns (points, caller_ok, lowest players)."""
     low = min(totals.values())
     lowest = sorted(pid for pid, t in totals.items() if t == low)
     caller_ok = caller is not None and totals.get(caller) == low
-    points = {pid: (0 if caller_ok else t + CB_PENALTY) if pid == caller else t for pid, t in totals.items()}
+    if caller is None:
+        points = dict(totals)
+    elif caller_ok:
+        points = {pid: 0 if pid == caller else t for pid, t in totals.items()}
+    else:
+        points = {pid: t + CB_PENALTY if pid == caller else 0 for pid, t in totals.items()}
     return points, caller_ok, lowest
 
 

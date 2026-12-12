@@ -496,7 +496,7 @@ async function showHome() {
           <b>Harya</b> <span class="hi">હાર્યા</span>: bidder <b>−x</b>. Everyone else gets 0.</div>
         <div id="copts" ${gameKind === 'cambo' ? '' : 'hidden'}>
           <div class="field"><label for="target">Play to (points)</label><input type="number" id="target" min="10" max="1000" value="100" style="width:110px"></div>
-          <div class="rules">Each round: enter everyone's card total and who called Cambo. Everyone scores their total; the caller scores <b>0</b> if they're lowest (a tie counts), otherwise their total <b>+10</b>. When someone reaches the target, the <b>lowest</b> score wins.<br>
+          <div class="rules">Each round: enter everyone's card total and who called Cambo. If the caller is lowest (a tie counts), they score <b>0</b> and everyone else scores their total. If not, the caller scores their total <b>+10</b> and everyone else scores <b>0</b>. If nobody calls, everyone scores their total. When someone reaches the target, the <b>lowest</b> score wins.<br>
           <span class="muted">Card values: A 1 · 2–10 as marked · J 11 · Q 12 · black K 20 · red K 0.</span></div>
         </div>
         <div class="err" id="err"></div>
@@ -1211,12 +1211,18 @@ async function ktSave(won) {
 let CB = null;   // { editId, totals: {pid: number|''}, caller }
 function cbReset() { CB = { editId: null, totals: {}, caller: null }; }
 function cbLoad(r) { CB = { editId: r.id, totals: Object.fromEntries(G.players.map(p => [p.id, r.totals[p.id]])), caller: r.caller_id }; }
-// Same scoring as the server: everyone scores their total; the caller 0 if lowest (ties count), else total + penalty
+// Same scoring as the server: caller lowest (ties count) -> caller 0, others their totals;
+// caller not lowest -> caller total + penalty, others 0; nobody called -> everyone their total
 function cbPreview() {
   const vals = G.players.map(p => CB.totals[p.id]);
   if (vals.some(v => v === '' || v == null)) return null;
   const low = Math.min(...vals), ok = CB.caller != null && CB.totals[CB.caller] === low;
-  const points = Object.fromEntries(G.players.map(p => [p.id, p.id === CB.caller ? (ok ? 0 : CB.totals[p.id] + G.game.penalty) : CB.totals[p.id]]));
+  const points = Object.fromEntries(G.players.map(p => {
+    const t = CB.totals[p.id];
+    if (CB.caller == null) return [p.id, t];
+    if (p.id === CB.caller) return [p.id, ok ? 0 : t + G.game.penalty];
+    return [p.id, ok ? t : 0];
+  }));
   return { low, ok, points };
 }
 
@@ -1297,10 +1303,10 @@ function renderCB() {
             <tbody>${rounds.map((r, i) => `<tr data-cbround="${r.id}" class="${r.id === CB.editId ? 'sel' : ''}" title="Click to edit">
                 <td class="lbl">R${r.round_no}</td>
                 <td>${r.caller_id != null ? `<b>${esc(pById(r.caller_id).name)}</b> <span class="res ${r.caller_ok ? 'w' : 'l'}">${r.caller_ok ? 'lowest ✓' : '+' + pen}</span>` : '<span class="muted">No one</span>'}</td>
-                ${G.players.map(p => { const v = r.points[p.id], t = r.totals[p.id], low = r.lowest.includes(p.id);
+                ${G.players.map(p => { const v = r.points[p.id], t = r.totals[p.id], low = v === 0;
                   const called = r.caller_id === p.id;
-                  return `<td><div class="cell">${called ? `<span class="bw">${r.caller_ok ? `cards ${t} → 0` : `cards ${t} + ${pen}`}</span>` : ''}
-                    <span class="sc"><span class="rs ${low ? 'hit' : 'miss'}" title="${low ? 'Lowest this round' : ''}">${v}</span><span class="tt">Σ ${after[i][p.id]}</span></span></div></td>`; }).join('')}
+                  return `<td><div class="cell">${called ? `<span class="bw">${r.caller_ok ? `cards ${t} → 0` : `cards ${t} + ${pen}`}</span>` : r.caller_id != null && !r.caller_ok ? `<span class="bw">cards ${t} → 0</span>` : ''}
+                    <span class="sc"><span class="rs ${low ? 'hit' : 'miss'}" title="${called || r.caller_id == null ? '' : 'Card total ' + t}">${v}</span><span class="tt">Σ ${after[i][p.id]}</span></span></div></td>`; }).join('')}
               </tr>`).join('')}</tbody>
             <tfoot><tr><td class="lbl" colspan="2">Total</td>${G.players.map(p => `<td class="num">${final[p.id]}</td>`).join('')}</tr></tfoot>
           </table></div>` : '<p class="hint">Saved rounds show up here. Click one to edit it.</p>'}
@@ -1322,13 +1328,13 @@ function renderCB() {
         el.className = 'pv';
         if (!pv) { el.innerHTML = ''; return; }
         const v = pv.points[p.id], isCaller = p.id === CB.caller;
-        if (isCaller && !pv.ok) el.classList.add('pen'); else if (CB.totals[p.id] === pv.low) el.classList.add('low');
+        if (isCaller && !pv.ok) el.classList.add('pen'); else if (v === 0) el.classList.add('low');
         el.innerHTML = `scores <b>${v}</b>`;
       });
       const c = CB.caller != null ? pById(CB.caller) : null;
       document.getElementById('cbnote').innerHTML = !pv ? '<span class="muted">Enter every card total to see the scores.</span>'
         : c ? (pv.ok ? `🎉 <b>${esc(c.name)}</b> called it with the lowest cards: scores <b>0</b>.`
-                     : `😅 <b>${esc(c.name)}</b> called but wasn't lowest: ${CB.totals[c.id]} + ${pen} = <b>${pv.points[c.id]}</b>.`)
+                     : `😅 <b>${esc(c.name)}</b> called but wasn't lowest: ${CB.totals[c.id]} + ${pen} = <b>${pv.points[c.id]}</b>, and everyone else scores <b>0</b>.`)
         : 'Nobody called Cambo: everyone scores their card total.';
       document.getElementById('cbsave').disabled = !pv;
     };
