@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Judgement & Kaadi Tiri scorekeeper: a tiny local server backed by SQLite.
+"""Judgement, Kaadi Tiri & Cambo scorekeeper: a tiny local server backed by SQLite.
 
 Run:  python3 server.py            -> http://127.0.0.1:8765
       python3 server.py --host 0.0.0.0   (open it from a tablet/phone on the same Wi-Fi)
@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS games (
   max_cards INTEGER NOT NULL,
   repeat_peak INTEGER NOT NULL DEFAULT 1,
   miss_rule TEXT NOT NULL DEFAULT 'zero',
-  kind TEXT NOT NULL DEFAULT 'judgement'      -- 'judgement' or 'kaadi_tiri'
+  kind TEXT NOT NULL DEFAULT 'judgement'      -- 'judgement', 'kaadi_tiri' or 'cambo' (Cambo keeps its target score in max_cards)
 );
 CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY,
@@ -81,6 +81,14 @@ CREATE TABLE IF NOT EXISTS kt_partners (
   round_id INTEGER NOT NULL REFERENCES kt_rounds(id) ON DELETE CASCADE,
   player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   PRIMARY KEY (round_id, player_id)
+);
+-- Cambo: one row per round; totals = {"player_id": card total}, caller = who called Cambo (NULL if nobody did)
+CREATE TABLE IF NOT EXISTS cb_rounds (
+  id INTEGER PRIMARY KEY,
+  game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+  caller_id INTEGER REFERENCES players(id) ON DELETE SET NULL,
+  totals TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 """
 
@@ -189,6 +197,72 @@ def save_kt_round(conn, gid, body, rid=None):
     return load_game(conn, gid)
 
 
+CB_PENALTY = 10      # a Cambo caller who isn't lowest adds this to their total
+CB_DEFAULT_TARGET = 100
+
+
+def cb_points(totals, caller):
+    """Cambo: everyone scores their card total. The caller scores 0 if their total is the lowest
+    (a tie counts), otherwise their total + 10. Returns (points, caller_ok, lowest players)."""
+    low = min(totals.values())
+    lowest = sorted(pid for pid, t in totals.items() if t == low)
+    caller_ok = caller is not None and totals.get(caller) == low
+    points = {pid: (0 if caller_ok else t + CB_PENALTY) if pid == caller else t for pid, t in totals.items()}
+    return points, caller_ok, lowest
+
+
+def cb_rounds(conn, gid, player_ids):
+    out = []
+    for i, r in enumerate(conn.execute("SELECT * FROM cb_rounds WHERE game_id=? ORDER BY id", (gid,)).fetchall()):
+        raw = {int(k): v for k, v in json.loads(r["totals"]).items()}
+        totals = {pid: raw.get(pid, 0) for pid in player_ids}
+        points, ok, lowest = cb_points(totals, r["caller_id"])
+        out.append({"id": r["id"], "round_no": i + 1, "caller_id": r["caller_id"], "caller_ok": ok, "lowest": lowest,
+                    "totals": {str(k): v for k, v in totals.items()}, "points": {str(k): v for k, v in points.items()}})
+    return out
+
+
+def cb_standing(conn, g, player_ids):
+    """Running points per player and whether the game is over (someone reached the target)."""
+    rounds = cb_rounds(conn, g["id"], player_ids)
+    run = {pid: sum(r["points"][str(pid)] for r in rounds) for pid in player_ids}
+    target = g["max_cards"] or CB_DEFAULT_TARGET
+    return rounds, run, bool(rounds) and max(run.values()) >= target
+
+
+def save_cb_round(conn, gid, body, rid=None):
+    g = conn.execute("SELECT * FROM games WHERE id=? AND kind='cambo'", (gid,)).fetchone()
+    if not g:
+        raise ApiError("Game not found", 404)
+    players = [r[0] for r in conn.execute("SELECT id FROM players WHERE game_id=? ORDER BY seat", (gid,))]
+    raw = body.get("totals") or {}
+    totals = {}
+    for pid in players:
+        v = raw.get(str(pid), raw.get(pid))
+        if v is None or v == "":
+            raise ApiError("Enter every player's card total")
+        v = int(v)
+        if not 0 <= v <= 200:
+            raise ApiError("Card totals must be between 0 and 200")
+        totals[pid] = v
+    caller = body.get("caller_id")
+    caller = None if caller in (None, "") else int(caller)
+    if caller is not None and caller not in players:
+        raise ApiError("The caller must be a player in this game")
+    if rid is None:
+        _, _, over = cb_standing(conn, g, players)
+        if over:
+            raise ApiError("This game is over: someone reached the target")
+        conn.execute("INSERT INTO cb_rounds(game_id, caller_id, totals) VALUES (?,?,?)", (gid, caller, json.dumps(totals)))
+    else:
+        cur = conn.execute("UPDATE cb_rounds SET caller_id=?, totals=? WHERE id=? AND game_id=?",
+                           (caller, json.dumps(totals), rid, gid))
+        if not cur.rowcount:
+            raise ApiError("Round not found", 404)
+    conn.commit()
+    return load_game(conn, gid)
+
+
 def clean_emoji(v):
     v = str(v or "").strip()
     return v[:8] if v else None
@@ -220,6 +294,9 @@ def load_game(conn, gid):
     if g["kind"] == "kaadi_tiri":
         return {"game": dict(g), "players": players,
                 "rounds": kt_rounds(conn, gid, [p["id"] for p in players])}
+    if g["kind"] == "cambo":
+        return {"game": {**dict(g), "target": g["max_cards"] or CB_DEFAULT_TARGET, "penalty": CB_PENALTY}, "players": players,
+                "rounds": cb_rounds(conn, gid, [p["id"] for p in players])}
     rounds = []
     for r in conn.execute("SELECT * FROM rounds WHERE game_id=? ORDER BY round_no", (gid,)):
         rd = dict(r)
@@ -244,6 +321,14 @@ def list_games(conn):
             out.append({**dict(g), "players": [{"name": p["name"], "emoji": p["emoji"], "total": p["total"]} for p in plist],
                         "rounds_total": None, "rounds_done": len(rounds)})
             continue
+        if g["kind"] == "cambo":
+            plist = [dict(p) for p in conn.execute(
+                "SELECT id, name, emoji, seat FROM players WHERE game_id=? ORDER BY seat", (g["id"],))]
+            rounds, run, over = cb_standing(conn, g, [p["id"] for p in plist])
+            plist.sort(key=lambda p: (run[p["id"]], p["seat"]))   # lowest score leads
+            out.append({**dict(g), "players": [{"name": p["name"], "emoji": p["emoji"], "total": run[p["id"]]} for p in plist],
+                        "rounds_total": None, "rounds_done": len(rounds), "finished": over})
+            continue
         players = conn.execute(
             """SELECT p.name, p.emoji, COALESCE(SUM(e.score),0) AS total FROM players p
                LEFT JOIN entries e ON e.player_id = p.id
@@ -263,7 +348,7 @@ def create_game(conn, body):
     raw = [p for p in raw if str(p.get("name") or "").strip()]
     names = [str(p["name"]).strip() for p in raw]
     emojis = [clean_emoji(p.get("emoji")) or DEFAULT_EMOJIS[i % len(DEFAULT_EMOJIS)] for i, p in enumerate(raw)]
-    kind = "kaadi_tiri" if body.get("kind") == "kaadi_tiri" else "judgement"
+    kind = body.get("kind") if body.get("kind") in ("kaadi_tiri", "cambo") else "judgement"
     if not (3 if kind == "kaadi_tiri" else 2) <= len(names) <= 10:
         raise ApiError(f"Add between {3 if kind == 'kaadi_tiri' else 2} and 10 players")
     if len(set(n.lower() for n in names)) != len(names):
@@ -271,6 +356,17 @@ def create_game(conn, body):
     if kind == "kaadi_tiri":
         name = str(body.get("name") or "").strip() or "Kaadi Tiri night"
         gid = conn.execute("INSERT INTO games(name, max_cards, kind) VALUES (?,0,'kaadi_tiri')", (name,)).lastrowid
+        for seat, pname in enumerate(names):
+            conn.execute("INSERT INTO players(game_id, seat, name, emoji) VALUES (?,?,?,?)",
+                         (gid, seat, pname, emojis[seat]))
+        conn.commit()
+        return load_game(conn, gid)
+    if kind == "cambo":
+        name = str(body.get("name") or "").strip() or "Cambo night"
+        target = int(body.get("target") or CB_DEFAULT_TARGET)
+        if not 10 <= target <= 1000:
+            raise ApiError("Play to between 10 and 1000 points")
+        gid = conn.execute("INSERT INTO games(name, max_cards, kind) VALUES (?,?,'cambo')", (name, target)).lastrowid
         for seat, pname in enumerate(names):
             conn.execute("INSERT INTO players(game_id, seat, name, emoji) VALUES (?,?,?,?)",
                          (gid, seat, pname, emojis[seat]))
@@ -407,6 +503,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(save_kt_round(conn, int(m[1]), self.read_body(), int(m[2])))
                 if m and method == "DELETE":
                     conn.execute("DELETE FROM kt_rounds WHERE id=? AND game_id=?", (int(m[2]), int(m[1])))
+                    conn.commit()
+                    return self.send_json(load_game(conn, int(m[1])))
+                m = re.fullmatch(r"/api/games/(\d+)/cb-rounds", path)
+                if m and method == "POST":
+                    return self.send_json(save_cb_round(conn, int(m[1]), self.read_body()), 201)
+                m = re.fullmatch(r"/api/games/(\d+)/cb-rounds/(\d+)", path)
+                if m and method == "PUT":
+                    return self.send_json(save_cb_round(conn, int(m[1]), self.read_body(), int(m[2])))
+                if m and method == "DELETE":
+                    conn.execute("DELETE FROM cb_rounds WHERE id=? AND game_id=?", (int(m[2]), int(m[1])))
                     conn.commit()
                     return self.send_json(load_game(conn, int(m[1])))
                 m = re.fullmatch(r"/api/games/(\d+)/rounds/(\d+)", path)

@@ -1,7 +1,7 @@
-# ♠ Judgement & Kaadi Tiri Scorekeeper
+# ♠ Judgement, Kaadi Tiri & Cambo Scorekeeper
 
-A scorekeeper's dashboard for two card games popular in India (and Gujarat in particular):
-**Judgement** (also called Kachuful / Oh Hell) and **Kaadi Tiri** (Kali Teeri, "black three").
+A scorekeeper's dashboard for card games we play at home:
+**Judgement** (also called Kachuful / Oh Hell), **Kaadi Tiri** (Kali Teeri, "black three") and **Cambo** (Cambio).
 The games are played with real cards at the table; this app is the score sheet. Pick the game when you start a new one.
 
 > **Also try [Mindi Coat](https://dhruvsatyapanthi007.github.io/mindicoat/)** ([code](https://github.com/dhruvsatyapanthi007/mindicoat)): play Mindi Coat online with friends on your phones, or against computer players. It installs as an app from the browser.
@@ -24,7 +24,14 @@ The games are played with real cards at the table; this app is the score sheet. 
 - **Scoring** — bidder wins (*Jitya*): bidder **+2x**, each partner **+x**. Bidder loses (*Harya*): bidder **−x**, partners 0. Everyone else always gets 0.
 - **Hands table** — every hand with bidder, bid, called cards and who held them, trump, result, each player's points and running total. Click a hand to edit or delete it.
 
-## Both games
+## Cambo
+
+- **Each round** — enter every player's card total (A 1, 2–10 as marked, J 11, Q 12, black K 20, red K 0) and who called Cambo, or *No one* if the deck ran out. The scores preview as you type.
+- **Scoring** — everyone scores their card total. The caller scores **0** if they have the lowest total (a tie counts), otherwise their total **+10**.
+- **Winning** — set the target when you start (default 100). When someone reaches it, the game ends and the **lowest** score wins.
+- **Rounds table** — every round with who called, each player's points and running total. Click a round to edit or delete it.
+
+## All games
 
 - **Chart emojis** — pick an emoji for each player from ~190 (search by name, e.g. "chai" or "patang"), paste any emoji, or type initials. It marks their line on the score trend chart, and the leader gets a 👑. Change them mid-game from the buttons under the chart.
 - **Focus the chart** — click a name above the chart to show only that player, click again to show everyone; Ctrl-click (⌘-click) hides a player, and clicking a crossed-out name brings them back.

@@ -24,6 +24,36 @@
       --shadow: 0 8px 24px -12px rgba(0, 0, 0, .6); --dot: rgba(231, 185, 87, .07);
     }
   }
+  /* Cambo has its own look: cool teal and coral, a card-suit border, rounded headings */
+  :root[data-game="cambo"] {
+    --bg: #edf5f3; --paper: #ffffff; --ink: #11302b; --muted: #587370; --line: #cfe1dc; --soft: #e2efec;
+    --maroon: #0e6b61; --kumkum: #d6423f; --saffron: #ff8458; --marigold: #18ad96; --gold: #2f9887;
+    --leaf: #2f9887; --hit: #16794a; --hit-bg: #d9f2e4; --sel: #d6f0ea; --warn-bg: #fde5e2;
+    --btn-a: #15a58e; --btn-b: #0c6a5e; --btn-ink: #ffffff; --chip: #d2eee8; --chip-ink: #0c5b52;
+    --shadow: 0 1px 0 rgba(14, 107, 97, .05), 0 10px 26px -14px rgba(10, 70, 64, .35);
+    --dot: rgba(14, 107, 97, .09);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-game="cambo"] {
+      --bg: #0a1716; --paper: #112220; --ink: #e2f3ef; --muted: #8cafa8; --line: #23413c; --soft: #17322e;
+      --maroon: #5ee0c7; --kumkum: #ff7b72; --saffron: #ffa078; --marigold: #3fd6bb; --gold: #4dc0ab;
+      --leaf: #4dc0ab; --hit: #6fe0a1; --hit-bg: #12392a; --sel: #183d37; --warn-bg: #3d1d1b;
+      --btn-a: #3fd6bb; --btn-b: #1caa93; --btn-ink: #04221e; --chip: #1b3e39; --chip-ink: #9ef0df;
+      --shadow: 0 10px 26px -14px rgba(0, 0, 0, .7); --dot: rgba(94, 224, 199, .05);
+    }
+  }
+  :root[data-game="cambo"] .display { font-family: ui-rounded, "SF Pro Rounded", "Avenir Next", system-ui, sans-serif; font-weight: 800; letter-spacing: -.01em; }
+  :root[data-game="cambo"] .toran {
+    height: 30px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='30'%3E%3Cg font-family='Arial,sans-serif' font-size='17' text-anchor='middle'%3E%3Ctext x='12' y='21' fill='%230e6b61'%3E%E2%99%A0%3C/text%3E%3Ctext x='36' y='21' fill='%23ff8458'%3E%E2%99%A5%3C/text%3E%3Ctext x='60' y='21' fill='%230e6b61'%3E%E2%99%A3%3C/text%3E%3Ctext x='84' y='21' fill='%23ff8458'%3E%E2%99%A6%3C/text%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0;
+    opacity: .55; border-bottom: 2px solid var(--line);
+  }
+  :root[data-game="cambo"] .panel { border-radius: 14px; }
+  :root[data-game="cambo"] .panel h2::before { content: "◆"; color: var(--saffron); }
+  :root[data-game="cambo"] .lb .title { color: var(--saffron); }
+  :root[data-game="cambo"] .pchip[aria-pressed="true"] { background: linear-gradient(135deg, var(--btn-a), var(--btn-b)); color: var(--btn-ink); }
+  :root[data-game="cambo"] .rankcard.k { color: var(--maroon); }
+  .pchip[aria-pressed="true"] .muted { color: inherit; opacity: .8; }
   * { box-sizing: border-box; }
   html { background: var(--bg); }
   body {
@@ -171,7 +201,8 @@
   .emo-pill { border-width: 2px; padding: 3px 12px 3px 8px; font-size: 14px; }
   .emo-pill .emo { font-size: 17px; }
   /* Game type picker */
-  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (max-width: 1100px) { .kinds { grid-template-columns: 1fr; } }
   .kind { text-align: left; border: 2px solid var(--line); background: var(--paper); border-radius: 14px; padding: 10px 14px; cursor: pointer; line-height: 1.25; }
   .kind b { font-family: "Rozha One", Georgia, serif; font-weight: 400; font-size: 21px; color: var(--maroon); display: block; }
   .kind small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
@@ -219,6 +250,18 @@
   .res.w { background: var(--hit-bg); color: var(--hit); }
   .res.l { background: var(--warn-bg); color: var(--kumkum); }
   .sc-neg { color: var(--kumkum) !important; }
+  /* Cambo entry */
+  .cbrows { display: grid; gap: 8px; }
+  .cbrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cbrow .who { flex: 1; min-width: 110px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .cbrow .stepper input { width: 56px; }
+  .cbrow .pv { min-width: 92px; text-align: right; font-size: 14px; color: var(--muted); }
+  .cbrow .pv b { color: var(--ink); font-size: 16px; }
+  .cbrow .pv.low b { color: var(--hit); }
+  .cbrow .pv.pen b { color: var(--kumkum); }
+  .cbnote { margin-top: 10px; font-size: 14px; min-height: 20px; }
+  .togo { font-size: 12px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+  .cell .callmark { font-size: 12px; font-weight: 700; }
   .winner { text-align: center; padding: 6px 0 14px; }
   .winner .trophy { font-size: 46px; line-height: 1; }
   .winner .display { font-size: 26px; color: var(--maroon); }
@@ -398,9 +441,11 @@ window.addEventListener('hashchange', () => { closePicker(); route(); });
 const KINDS = {
   judgement:  { title: 'Judgement',  gu: 'જજમેન્ટ', also: 'Kachuful' },
   kaadi_tiri: { title: 'Kaadi Tiri', gu: 'કાળી તીરી', also: 'Black three' },
+  cambo:      { title: 'Cambo',      gu: 'કેમ્બો', also: 'Cambio' },
 };
+const KIND_BLURB = { judgement: 'Call your hands every round', kaadi_tiri: 'Bid points, pick partners', cambo: 'Lowest card total wins' };
 const brand = (sub, kind) => {
-  if (!kind) return `<div class="brand"><h1 class="display">♠ Pattā</h1><span class="sub">Judgement · Kaadi Tiri${sub ? ' · ' + sub : ''}</span></div>`;
+  if (!kind) return `<div class="brand"><h1 class="display">♠ Pattā</h1><span class="sub">Judgement · Kaadi Tiri · Cambo${sub ? ' · ' + sub : ''}</span></div>`;
   const k = KINDS[kind];
   return `<div class="brand"><h1 class="display">♠ ${k.title}</h1><span class="sub"><span class="hi">${k.gu}</span> · ${k.also}${sub ? ' · ' + sub : ''}</span></div>`;
 };
@@ -411,7 +456,9 @@ const freshDraft = () => DEFAULT_EMOJIS.slice(0, 4).map(emoji => ({ name: '', em
 let draftPlayers = freshDraft();
 const nextFreeEmoji = () => EMOJI_CHOICES.find(e => !draftPlayers.some(p => p.emoji === e)) || '🙂';
 
+const setTheme = kind => { if (kind === 'cambo') document.documentElement.dataset.game = 'cambo'; else delete document.documentElement.dataset.game; };
 async function showHome() {
+  setTheme(null);
   G = null; if (chart) { chart.destroy(); chart = null; }
   let games = [];
   try { games = await api('GET', '/api/games'); } catch (e) { toast(e.message); }
@@ -423,7 +470,7 @@ async function showHome() {
         <div class="kinds">
           ${Object.entries(KINDS).map(([k, v]) => `<button type="button" class="kind" data-kind="${k}" aria-pressed="${k === gameKind}">
             <b>${v.title} <span class="hi" style="font-size:15px">${v.gu}</span></b>
-            <small>${k === 'judgement' ? 'Call your hands every round' : 'Bid points, pick partners'}</small></button>`).join('')}
+            <small>${KIND_BLURB[k]}</small></button>`).join('')}
         </div>
         <div class="field"><label for="gname">Game name</label><input type="text" id="gname" placeholder="Diwali night"></div>
         <div class="field">
@@ -447,6 +494,11 @@ async function showHome() {
           Each hand: pick who bid, their points (<b>x</b>) and the cards they call; tap who had each card to make them a partner, then say if they won.<br>
           <b>Jitya</b> <span class="hi">જીત્યા</span>: bidder <b>+2x</b>, each partner <b>+x</b>. &nbsp;
           <b>Harya</b> <span class="hi">હાર્યા</span>: bidder <b>−x</b>. Everyone else gets 0.</div>
+        <div id="copts" ${gameKind === 'cambo' ? '' : 'hidden'}>
+          <div class="field"><label for="target">Play to (points)</label><input type="number" id="target" min="10" max="1000" value="100" style="width:110px"></div>
+          <div class="rules">Each round: enter everyone's card total and who called Cambo. Everyone scores their total; the caller scores <b>0</b> if they're lowest (a tie counts), otherwise their total <b>+10</b>. When someone reaches the target, the <b>lowest</b> score wins.<br>
+          <span class="muted">Card values: A 1 · 2–10 as marked · J 11 · Q 12 · black K 20 · red K 0.</span></div>
+        </div>
         <div class="err" id="err"></div>
         <button class="btn primary" id="create">Chalo ramiye · Start game</button>
       </div>
@@ -454,11 +506,11 @@ async function showHome() {
         <h2>Saved games <span class="hi">· જૂની રમતો</span></h2>
         ${games.length ? games.map(g => {
           const leader = g.players[0];
-          const done = g.rounds_total > 0 && g.rounds_done === g.rounds_total;
+          const done = g.kind === 'cambo' ? !!g.finished : g.rounds_total > 0 && g.rounds_done === g.rounds_total;
           return `<div class="game-item">
             <div style="flex:1; min-width:0">
               <a class="title" href="#/game/${g.id}">${esc(g.name)}</a>
-              <div class="meta"><b>${KINDS[g.kind || 'judgement'].title}</b> · ${esc(g.created_at)} · ${g.kind === 'kaadi_tiri' ? `${g.rounds_done} hand${g.rounds_done === 1 ? '' : 's'} played` : done ? 'Finished' : `Round ${g.rounds_done + 1} of ${g.rounds_total}`}</div>
+              <div class="meta"><b>${KINDS[g.kind || 'judgement'].title}</b> · ${esc(g.created_at)} · ${g.kind === 'kaadi_tiri' ? `${g.rounds_done} hand${g.rounds_done === 1 ? '' : 's'} played` : g.kind === 'cambo' ? `${done ? 'Finished · ' : ''}${g.rounds_done} round${g.rounds_done === 1 ? '' : 's'} · to ${g.max_cards}` : done ? 'Finished' : `Round ${g.rounds_done + 1} of ${g.rounds_total}`}</div>
               <div class="meta">${g.players.map(p => esc(p.name)).join(' · ')}</div>
               <div class="meta">${leader && g.rounds_done ? `${done ? '🏆 Winner' : 'Aagal'}: <b>${esc(leader.name)}</b> (${leader.total})` : 'Not started yet'}</div>
             </div>
@@ -507,6 +559,7 @@ async function showHome() {
     app.querySelectorAll('[data-kind]').forEach(x => x.setAttribute('aria-pressed', x === b));
     document.getElementById('jopts').hidden = gameKind !== 'judgement';
     document.getElementById('kopts').hidden = gameKind !== 'kaadi_tiri';
+    document.getElementById('copts').hidden = gameKind !== 'cambo';
   });
   renderPlayers();
 
@@ -521,6 +574,7 @@ async function showHome() {
         kind: gameKind, name: document.getElementById('gname').value, players: kept.map(({ name, emoji }) => ({ name, emoji })),
         first_dealer: dealerIdx, max_cards: +document.getElementById('maxc').value,
         repeat_peak: document.getElementById('peak').checked, miss_rule: document.getElementById('miss').value,
+        target: +document.getElementById('target').value || 100,
       });
       draftPlayers = freshDraft();
       location.hash = `#/game/${g.game.id}`;
@@ -537,7 +591,9 @@ async function showHome() {
 async function openGame(id) {
   try { G = await api('GET', `/api/games/${id}`); }
   catch (e) { toast(e.message); location.hash = ''; return; }
+  setTheme(G.game.kind);
   if (G.game.kind === 'kaadi_tiri') { ktReset(); renderKT(); return; }
+  if (G.game.kind === 'cambo') { cbReset(); renderCB(); return; }
   selNo = currentRound()?.round_no ?? G.rounds[G.rounds.length - 1].round_no;
   renderGame();
 }
@@ -857,7 +913,8 @@ const emojiHeads = {
       const overflow = g[g.length - 1].y - (chartArea.bottom + R - 4);
       if (overflow > 0) g.forEach(h => h.y -= overflow);
     });
-    const best = Math.max(...heads.map(h => h.value));
+    const low = !!c.options.lowWins;
+    const best = low ? Math.min(...heads.map(h => h.value)) : Math.max(...heads.map(h => h.value));
     const leaders = heads.filter(h => h.value === best);
     ctx.save();
     heads.forEach(h => {
@@ -878,7 +935,7 @@ const emojiHeads = {
       }
       ctx.fillText(h.ds.emoji, h.x, h.y + 1);
     });
-    if (best > 0 && leaders.length === 1) {
+    if ((low ? c.data.labels.length > 1 : best > 0) && leaders.length === 1) {
       const h = leaders[0];
       ctx.font = '12px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.fillText('👑', h.x, h.y - R - 7);
@@ -893,7 +950,7 @@ function drawChart(after) {
 }
 
 // labels: x-axis labels; seriesOf(player) -> running totals aligned with labels
-function drawTrend(labels, seriesOf) {
+function drawTrend(labels, seriesOf, lowWins = false) {
   if (typeof Chart === 'undefined') return;
   const css = getComputedStyle(document.documentElement);
   const ink = css.getPropertyValue('--muted').trim(), grid = css.getPropertyValue('--line').trim();
@@ -907,10 +964,10 @@ function drawTrend(labels, seriesOf) {
   chart = new Chart(document.getElementById('trend'), {
     type: 'line', data: { labels, datasets }, plugins: [emojiHeads],
     options: {
-      maintainAspectRatio: false, animation: { duration: 400 }, interaction: { mode: 'index', intersect: false },
+      lowWins, maintainAspectRatio: false, animation: { duration: 400 }, interaction: { mode: 'index', intersect: false },
       layout: { padding: { top: 30, right: 22, left: 6 } },
       plugins: { legend: { onClick: () => {}, labels: { color: ink, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 16, font: { size: 14 } } },
-        tooltip: { itemSort: (a, b) => b.parsed.y - a.parsed.y } },
+        tooltip: { itemSort: (a, b) => (lowWins ? a.parsed.y - b.parsed.y : b.parsed.y - a.parsed.y) } },
       scales: { x: { ticks: { color: ink }, grid: { color: grid } }, y: { ticks: { color: ink }, grid: { color: grid }, beginAtZero: true, grace: '15%' } },
     },
   });
@@ -1147,6 +1204,184 @@ async function ktSave(won) {
     ktReset(); renderKT();
     toast(editing ? 'Hand updated ✓' : won ? `Shabash ${name}! ${x} ni boli puri 🎉` : `Arere! ${name} ${x} chuki gaya 😅`);
   } catch (e) { document.getElementById('kterr').textContent = e.message; }
+}
+
+/* ---------------- Cambo ---------------- */
+// The round being entered: card totals typed per player, and who called Cambo (null = nobody, the deck ran out)
+let CB = null;   // { editId, totals: {pid: number|''}, caller }
+function cbReset() { CB = { editId: null, totals: {}, caller: null }; }
+function cbLoad(r) { CB = { editId: r.id, totals: Object.fromEntries(G.players.map(p => [p.id, r.totals[p.id]])), caller: r.caller_id }; }
+// Same scoring as the server: everyone scores their total; the caller 0 if lowest (ties count), else total + penalty
+function cbPreview() {
+  const vals = G.players.map(p => CB.totals[p.id]);
+  if (vals.some(v => v === '' || v == null)) return null;
+  const low = Math.min(...vals), ok = CB.caller != null && CB.totals[CB.caller] === low;
+  const points = Object.fromEntries(G.players.map(p => [p.id, p.id === CB.caller ? (ok ? 0 : CB.totals[p.id] + G.game.penalty) : CB.totals[p.id]]));
+  return { low, ok, points };
+}
+
+function renderCB() {
+  if (chart) { chart.destroy(); chart = null; }
+  const rounds = G.rounds, target = G.game.target, pen = G.game.penalty;
+  const run = Object.fromEntries(G.players.map(p => [p.id, 0]));
+  const after = rounds.map(r => { G.players.forEach(p => run[p.id] += r.points[p.id]); return { ...run }; });
+  const final = run;
+  const over = rounds.length > 0 && Math.max(...Object.values(final)) >= target;
+  const last = rounds[rounds.length - 1];
+  const ranked = [...G.players].sort((a, b) => final[a.id] - final[b.id] || a.seat - b.seat);
+  const best = rounds.length ? final[ranked[0].id] : null;
+  const winners = over ? ranked.filter(p => final[p.id] === best) : [];
+  const editing = CB.editId != null;
+  const roundNo = editing ? rounds.find(r => r.id === CB.editId).round_no : rounds.length + 1;
+  const showForm = editing || !over;
+
+  app.innerHTML = `
+    <header>
+      <a class="btn" href="#">← Games</a>
+      ${brand(esc(G.game.name), 'cambo')}
+      <span class="spacer"></span>
+      <span class="sub">${rounds.length} round${rounds.length === 1 ? '' : 's'} played · to ${target} · lowest wins</span>
+    </header>
+
+    <div class="top kt">
+      <div class="panel entry-panel">
+        ${showForm ? `
+        <h2>${editing ? `Edit round ${roundNo}` : `Round ${roundNo}`} <span class="hi">· ${editing ? 'રાઉન્ડ સુધારો' : 'નવો રાઉન્ડ'}</span></h2>
+        <div class="step">
+          <div class="lbl">1. Who called Cambo? <span class="hi">કોણે કેમ્બો કહ્યું?</span></div>
+          <div class="chips">${G.players.map(p => `<button type="button" class="pchip" data-caller="${p.id}" aria-pressed="${CB.caller === p.id}">${esc(p.name)}</button>`).join('')}
+            <button type="button" class="pchip" data-caller="" aria-pressed="${CB.caller == null}">No one <span class="muted">(deck ran out)</span></button></div>
+        </div>
+        <div class="step">
+          <div class="lbl">2. Card totals <span class="hi">પત્તાંનો સરવાળો</span> <span class="muted" style="font-weight:400">· A 1 · J 11 · Q 12 · black K 20 · red K 0</span></div>
+          <div class="cbrows">${G.players.map(p => `<div class="cbrow">
+              <span class="who"><span class="cdot" style="background:${colorOf(p)}"></span>${esc(p.name)}${CB.caller === p.id ? ' <span class="chip">called</span>' : ''}</span>
+              <span class="stepper" data-cb="${p.id}"><button type="button" data-step="-1" tabindex="-1" aria-label="minus">−</button><input type="number" inputmode="numeric" min="0" max="200" data-cbin="${p.id}" value="${CB.totals[p.id] ?? ''}" aria-label="${esc(p.name)} card total"><button type="button" data-step="1" tabindex="-1" aria-label="plus">+</button></span>
+              <span class="pv" data-pv="${p.id}"></span></div>`).join('')}</div>
+          <div class="cbnote" id="cbnote"></div>
+        </div>
+        <div class="err" id="cberr"></div>
+        <div class="row">
+          <button class="btn primary" id="cbsave">${editing ? 'Save changes' : 'Save round'}</button>
+          ${editing ? '<button class="btn" id="cbcancel">Cancel edit</button><button class="btn ghost danger" id="cbdel">Delete this round</button>' : ''}
+        </div>` : `
+        <div class="winner"><div class="trophy emo">🏆</div>
+          <div class="display">${winners.map(p => esc(p.name)).join(' & ')} jitya!</div>
+          <div class="muted">Lowest score: ${best} · ${esc(ranked[ranked.length - 1].name)} reached ${final[ranked[ranked.length - 1].id]}</div></div>
+        <p class="hint center">Ramat puri! Click a round below to fix a mistake, or start a new game from the games list.</p>`}
+      </div>
+
+      <div class="panel lb">
+        <h2>${over ? 'Final standings' : 'Leaderboard'} <span class="hi">· ${over ? 'પરિણામ' : 'કોણ આગળ?'}</span></h2>
+        <ol>${ranked.map((p, i) => {
+          const d = last ? last.points[p.id] : null;
+          const rk = rounds.length && i < 3 ? RANKS[i] : null;
+          return `<li>
+            <span class="rankcard ${rk ? (i === 0 ? 'k' : '') : 'plain'}" title="${rk ? rk.t : ''}">${rk ? rk.c : i + 1}</span>
+            <span class="cdot" style="background:${colorOf(p)}" title="Line colour on the chart"></span>
+            <span class="who"><b>${esc(p.name)}</b>${rk ? `<span class="title">${rk.t}${i === 0 ? ' 👑' : ''}</span>` : ''}${!over && rounds.length ? `<span class="togo">${Math.max(0, target - final[p.id])} to ${target}</span>` : ''}</span>
+            <span class="delta">${d == null ? '' : '+' + d}</span>
+            <span class="total num">${final[p.id]}</span></li>`;
+        }).join('')}</ol>
+        <p class="hint" style="margin:10px 0 0">Lowest score leads. ${last ? `Change shown is from round ${last.round_no}. ` : ''}The game ends when someone reaches ${target}.</p>
+      </div>
+    </div>
+
+    <div class="bottom">
+      <div class="panel">
+        <h2>Rounds <span class="hi">· હિસાબ</span></h2>
+        ${rounds.length ? `<div class="sheet-wrap">
+          <table class="sheet">
+            <thead><tr><th style="text-align:left">Round</th><th>Cambo called by</th>
+              ${G.players.map(p => `<th style="border-bottom:3px solid ${colorOf(p)}">${pn(p)}</th>`).join('')}</tr></thead>
+            <tbody>${rounds.map((r, i) => `<tr data-cbround="${r.id}" class="${r.id === CB.editId ? 'sel' : ''}" title="Click to edit">
+                <td class="lbl">R${r.round_no}</td>
+                <td>${r.caller_id != null ? `<b>${esc(pById(r.caller_id).name)}</b> <span class="res ${r.caller_ok ? 'w' : 'l'}">${r.caller_ok ? 'lowest ✓' : '+' + pen}</span>` : '<span class="muted">No one</span>'}</td>
+                ${G.players.map(p => { const v = r.points[p.id], t = r.totals[p.id], low = r.lowest.includes(p.id);
+                  const called = r.caller_id === p.id;
+                  return `<td><div class="cell">${called ? `<span class="bw">${r.caller_ok ? `cards ${t} → 0` : `cards ${t} + ${pen}`}</span>` : ''}
+                    <span class="sc"><span class="rs ${low ? 'hit' : 'miss'}" title="${low ? 'Lowest this round' : ''}">${v}</span><span class="tt">Σ ${after[i][p.id]}</span></span></div></td>`; }).join('')}
+              </tr>`).join('')}</tbody>
+            <tfoot><tr><td class="lbl" colspan="2">Total</td>${G.players.map(p => `<td class="num">${final[p.id]}</td>`).join('')}</tr></tfoot>
+          </table></div>` : '<p class="hint">Saved rounds show up here. Click one to edit it.</p>'}
+      </div>
+      <div class="panel">
+        <h2>Score trend <span class="hi">· ચડ-ઉતર</span></h2>
+        <div class="chart-box"><canvas id="trend" aria-label="Running total per player by round (lower is better)"></canvas></div>
+        ${chartHint}
+        ${chartEmojiPills()}
+      </div>
+    </div>`;
+
+  if (showForm) {
+    const panel = app.querySelector('.entry-panel');
+    const refresh = () => {
+      const pv = cbPreview();
+      G.players.forEach(p => {
+        const el = panel.querySelector(`[data-pv="${p.id}"]`);
+        el.className = 'pv';
+        if (!pv) { el.innerHTML = ''; return; }
+        const v = pv.points[p.id], isCaller = p.id === CB.caller;
+        if (isCaller && !pv.ok) el.classList.add('pen'); else if (CB.totals[p.id] === pv.low) el.classList.add('low');
+        el.innerHTML = `scores <b>${v}</b>`;
+      });
+      const c = CB.caller != null ? pById(CB.caller) : null;
+      document.getElementById('cbnote').innerHTML = !pv ? '<span class="muted">Enter every card total to see the scores.</span>'
+        : c ? (pv.ok ? `🎉 <b>${esc(c.name)}</b> called it with the lowest cards: scores <b>0</b>.`
+                     : `😅 <b>${esc(c.name)}</b> called but wasn't lowest: ${CB.totals[c.id]} + ${pen} = <b>${pv.points[c.id]}</b>.`)
+        : 'Nobody called Cambo: everyone scores their card total.';
+      document.getElementById('cbsave').disabled = !pv;
+    };
+    panel.addEventListener('click', e => {
+      const t = e.target.closest('button'); if (!t || t.disabled) return;
+      if (t.dataset.caller != null) { CB.caller = t.dataset.caller === '' ? null : +t.dataset.caller; return renderCB(); }
+      if (t.dataset.step) {
+        const inp = t.parentElement.querySelector('input'), pid = +inp.dataset.cbin;
+        const v = inp.value === '' ? (+t.dataset.step > 0 ? -1 : 1) : +inp.value;
+        CB.totals[pid] = Math.max(0, Math.min(200, v + +t.dataset.step)); inp.value = CB.totals[pid]; refresh();
+      }
+    });
+    const inputs = [...panel.querySelectorAll('[data-cbin]')];
+    inputs.forEach((inp, i) => {
+      inp.addEventListener('input', () => {
+        let v = inp.value; if (v !== '') { v = Math.max(0, Math.min(200, Math.floor(+v))); inp.value = v; }
+        CB.totals[+inp.dataset.cbin] = v === '' ? '' : +v; refresh();
+      });
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); if (inputs[i + 1]) { inputs[i + 1].focus(); inputs[i + 1].select(); } else document.getElementById('cbsave').click(); }
+      });
+    });
+    document.getElementById('cbsave').onclick = cbSave;
+    const cancel = document.getElementById('cbcancel'); if (cancel) cancel.onclick = () => { cbReset(); renderCB(); };
+    const del = document.getElementById('cbdel');
+    if (del) del.onclick = async () => {
+      if (!confirm(`Delete round ${roundNo}? This cannot be undone.`)) return;
+      G = await api('DELETE', `/api/games/${G.game.id}/cb-rounds/${CB.editId}`); cbReset(); renderCB(); toast('Round deleted');
+    };
+    refresh();
+    const firstEmpty = inputs.find(x => x.value === '');
+    if (firstEmpty && !editing && rounds.length) firstEmpty.focus({ preventScroll: true });
+  }
+  app.querySelectorAll('[data-cbround]').forEach(tr => tr.onclick = () => {
+    cbLoad(G.rounds.find(r => r.id === +tr.dataset.cbround)); renderCB(); scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  wireEmojiPills(renderCB);
+  drawTrend(['Start', ...rounds.map(r => `R${r.round_no}`)], p => [0, ...after.map(a => a[p.id])], true);
+}
+
+async function cbSave() {
+  const body = { totals: Object.fromEntries(G.players.map(p => [p.id, CB.totals[p.id]])), caller_id: CB.caller };
+  const editing = CB.editId != null, pv = cbPreview(), caller = CB.caller != null ? pById(CB.caller) : null;
+  try {
+    G = editing ? await api('PUT', `/api/games/${G.game.id}/cb-rounds/${CB.editId}`, body)
+                : await api('POST', `/api/games/${G.game.id}/cb-rounds`, body);
+    cbReset(); renderCB();
+    const run = Object.fromEntries(G.players.map(p => [p.id, G.rounds.reduce((a, r) => a + r.points[p.id], 0)]));
+    if (!editing && Math.max(...Object.values(run)) >= G.game.target) {
+      const lo = Math.min(...Object.values(run));
+      toast(`Ramat puri! 🏆 ${G.players.filter(p => run[p.id] === lo).map(p => p.name).join(' & ')} jitya`, 5000); petals();
+    } else toast(editing ? 'Round updated ✓' : caller ? (pv.ok ? `Cambo! ${caller.name} scores 0 🎉` : `Arere! ${caller.name} +${G.game.penalty} 😅`) : 'Round saved ✓');
+  } catch (e) { document.getElementById('cberr').textContent = e.message; }
 }
 
 route();
