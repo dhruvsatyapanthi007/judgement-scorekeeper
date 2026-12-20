@@ -262,6 +262,7 @@
   .cbnote { margin-top: 10px; font-size: 14px; min-height: 20px; }
   .togo { font-size: 12px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
   .cell .callmark { font-size: 12px; font-weight: 700; }
+  .sets { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
   .winner { text-align: center; padding: 6px 0 14px; }
   .winner .trophy { font-size: 46px; line-height: 1; }
   .winner .display { font-size: 26px; color: var(--maroon); }
@@ -655,6 +656,9 @@ function renderGame() {
   const lastDone = [...G.rounds].reverse().find(isDone);
   const ranked = [...G.players].sort((a, b) => final[b.id] - final[a.id]);
   const suit = SUITS[r.trump];
+  // One set = the full 1 → n → 1 run; more can be added to the same game
+  const n = G.game.max_cards, setSize = 2 * n - (G.game.repeat_peak ? 0 : 1);
+  const lastSetUnused = G.rounds.length > setSize && G.rounds.slice(-setSize).every(x => Object.values(x.entries).every(e => e.bid == null));
   const state = cur && cur.round_no === r.round_no ? 'now playing' : isDone(r) ? 'done' : 'upcoming';
 
   app.innerHTML = `
@@ -719,7 +723,8 @@ function renderGame() {
 
       <div class="panel lb">
         <h2>${cur ? 'Leaderboard' : 'Final standings'} <span class="hi">· ${cur ? 'કોણ આગળ?' : 'પરિણામ'}</span></h2>
-        ${!cur ? `<div class="winner"><div class="trophy emo">🏆</div><div class="display">${esc(ranked[0].name)} jitya!</div><div class="muted">${final[ranked[0].id]} points</div></div>` : ''}
+        ${!cur ? `<div class="winner"><div class="trophy emo">🏆</div><div class="display">${esc(ranked[0].name)} jitya!</div><div class="muted">${final[ranked[0].id]} points</div>
+          <button type="button" class="btn primary" data-addset style="margin-top:12px">Haju ramiye · Play ${setSize} more rounds</button></div>` : ''}
         <ol>${ranked.map((p, i) => {
           const d = lastDone ? lastDone.entries[p.id].score : null;
           const rk = doneCount && i < 3 ? RANKS[i] : null;
@@ -759,6 +764,11 @@ function renderGame() {
             <tfoot><tr><td class="lbl" colspan="4">Total</td>${G.players.map(p => `<td class="num">${final[p.id]}</td>`).join('')}</tr></tfoot>
           </table>
         </div>
+        <div class="sets">
+          <button type="button" class="btn" data-addset>+ Add ${setSize} more rounds</button>
+          ${lastSetUnused ? `<button type="button" class="btn ghost danger" id="rmset">Remove last ${setSize} rounds</button>` : ''}
+          <span class="hint">Goes 1 → ${n} → 1 again in this game. Scores, trump and dealer order carry on.</span>
+        </div>
       </div>
       <div class="panel">
         <h2>Score trend <span class="hi">· ચડ-ઉતર</span></h2>
@@ -773,6 +783,22 @@ function renderGame() {
   const go = no => { selNo = no; renderGame(); };
   document.getElementById('prev').onclick = () => go(selNo - 1);
   document.getElementById('next').onclick = () => go(selNo + 1);
+  app.querySelectorAll('[data-addset]').forEach(b => b.onclick = async () => {
+    b.disabled = true;   // a double tap must not add two sets
+    try {
+      G = await api('POST', `/api/games/${G.game.id}/sets`);
+      if (!cur) selNo = currentRound().round_no;   // the game was over: go to the first new round
+      renderGame(); toast(`${setSize} more rounds added. Chalo ramiye! 🃏`);
+      if (!cur) scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { toast(e.message); b.disabled = false; }
+  });
+  const rs = document.getElementById('rmset');
+  if (rs) rs.onclick = async () => {
+    try {
+      G = await api('DELETE', `/api/games/${G.game.id}/sets`);
+      selNo = Math.min(selNo, G.rounds.length); renderGame(); toast('Extra rounds removed');
+    } catch (e) { toast(e.message); }
+  };
   const gc = document.getElementById('gocur'); if (gc) gc.onclick = () => go(cur.round_no);
   app.querySelectorAll('.sheet tbody tr').forEach(tr => tr.onclick = () => go(+tr.dataset.round));
 

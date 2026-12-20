@@ -403,6 +403,46 @@ def create_game(conn, body):
     return load_game(conn, gid)
 
 
+def judgement_game(conn, gid):
+    g = conn.execute("SELECT * FROM games WHERE id=? AND kind='judgement'", (gid,)).fetchone()
+    if not g:
+        raise ApiError("Game not found", 404)
+    return g
+
+
+def add_set(conn, gid):
+    """Append another full set of rounds (1 -> n -> 1). Trump and dealer carry on from the last round."""
+    g = judgement_game(conn, gid)
+    n = conn.execute("SELECT COUNT(*) FROM players WHERE game_id=?", (gid,)).fetchone()[0]
+    last = conn.execute("SELECT * FROM rounds WHERE game_id=? ORDER BY round_no DESC LIMIT 1", (gid,)).fetchone()
+    trump = TRUMPS.index(last["trump"])
+    for i, cards in enumerate(schedule(g["max_cards"], g["repeat_peak"]), 1):
+        dealer = (last["dealer_seat"] + i) % n
+        conn.execute(
+            "INSERT INTO rounds(game_id, round_no, cards, trump, dealer_seat, first_seat) VALUES (?,?,?,?,?,?)",
+            (gid, last["round_no"] + i, cards, TRUMPS[(trump + i) % 4], dealer, (dealer + 1) % n))
+    conn.commit()
+    return load_game(conn, gid)
+
+
+def remove_set(conn, gid):
+    """Undo add_set: drop the last set, only while nothing has been entered in it."""
+    g = judgement_game(conn, gid)
+    size = len(schedule(g["max_cards"], g["repeat_peak"]))
+    total = conn.execute("SELECT COUNT(*) FROM rounds WHERE game_id=?", (gid,)).fetchone()[0]
+    if total <= size:
+        raise ApiError("There are no extra rounds to remove")
+    used = conn.execute(
+        """SELECT COUNT(*) FROM entries e JOIN rounds r ON r.id = e.round_id
+           WHERE r.game_id=? AND r.round_no>? AND (e.bid IS NOT NULL OR e.tricks IS NOT NULL)""",
+        (gid, total - size)).fetchone()[0]
+    if used:
+        raise ApiError("Those rounds already have scores, so they can't be removed")
+    conn.execute("DELETE FROM rounds WHERE game_id=? AND round_no>?", (gid, total - size))
+    conn.commit()
+    return load_game(conn, gid)
+
+
 def save_round(conn, gid, round_no, body):
     g = conn.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
     if not g:
@@ -521,6 +561,11 @@ class Handler(BaseHTTPRequestHandler):
                     conn.execute("DELETE FROM cb_rounds WHERE id=? AND game_id=?", (int(m[2]), int(m[1])))
                     conn.commit()
                     return self.send_json(load_game(conn, int(m[1])))
+                m = re.fullmatch(r"/api/games/(\d+)/sets", path)
+                if m and method == "POST":
+                    return self.send_json(add_set(conn, int(m[1])), 201)
+                if m and method == "DELETE":
+                    return self.send_json(remove_set(conn, int(m[1])))
                 m = re.fullmatch(r"/api/games/(\d+)/rounds/(\d+)", path)
                 if m and method == "PUT":
                     return self.send_json(save_round(conn, int(m[1]), int(m[2]), self.read_body()))

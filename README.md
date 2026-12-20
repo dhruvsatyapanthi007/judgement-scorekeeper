@@ -9,6 +9,7 @@ The games are played with real cards at the table; this app is the score sheet. 
 ## Judgement
 
 - **Round setup** — cards go 1 → n → n → 1 (the peak round twice, optional). Trump rotates ♠ ♦ ♣ ♥, no no-trump round.
+- **More rounds** — add another full 1 → n → 1 set to the same game, during it or after it ends. Scores, trump and dealer order carry on; an added set can be removed until something is entered in it.
 - **Who goes first** — each round shows the dealer, the first player to call (left of the dealer), and the calling order.
 - **Hands asked** — enter each player's call. The dealer is warned and blocked from the one call that would make the total equal the cards dealt.
 - **Hands won** — enter tricks after the round; the total must match the cards dealt.
