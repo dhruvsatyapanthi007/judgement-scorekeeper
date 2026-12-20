@@ -667,6 +667,7 @@ function renderGame() {
       ${brand(esc(G.game.name), 'judgement')}
       <span class="spacer"></span>
       <span class="sub">${doneCount} of ${G.rounds.length} rounds played · miss = ${G.game.miss_rule === 'negative' ? 'minus' : '0'}</span>
+      <button type="button" class="btn" data-addset title="Play 1 → ${n} → 1 again in this game">+ Add ${setSize} more rounds</button>
     </header>
 
     <div class="top">
