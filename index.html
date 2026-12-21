@@ -121,6 +121,47 @@
   .rules { background: var(--soft); border-radius: 12px; padding: 10px 14px; font-size: 14px; color: var(--muted); margin: 4px 0 14px; }
   .rules b { color: var(--ink); }
 
+  /* Players */
+  .saved { margin: 2px 0 10px; align-items: center; }
+  .saved .pchip { padding: 4px 12px 4px 8px; font-size: 14px; }
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .pcard-link { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; text-decoration: none; color: inherit; background: var(--paper); transition: border-color .15s, transform .1s; }
+  .pcard-link:hover { border-color: var(--marigold); transform: translateY(-1px); }
+  .pcard-link .em { font-size: 38px; line-height: 1; }
+  .pcard-link b { font-size: 18px; display: block; }
+  .pcard-link small { color: var(--muted); font-size: 13px; display: block; }
+  .pcard-link small b { display: inline; font-size: 13px; color: var(--ink); }
+  .prof { display: grid; grid-template-columns: 340px 1fr; gap: 20px; margin-bottom: 20px; align-items: start; }
+  .who { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .emo-btn.big-emo { font-size: 60px; width: 104px; height: 104px; border-radius: 28px; }
+  .who h1 { font-size: 34px; margin: 0; color: var(--maroon); line-height: 1.1; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; width: 100%; }
+  .tile { background: var(--soft); border-radius: 12px; padding: 10px 12px; text-align: left; }
+  .tile b { display: block; font-size: 24px; color: var(--maroon); font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .tile span { font-size: 13px; color: var(--muted); }
+  .kstat + .kstat { margin-top: 22px; }
+  .tile .tlink { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--saffron); text-decoration: none; line-height: 1.25; overflow-wrap: anywhere; }
+  .tile .tlink:hover { text-decoration: underline; }
+  .pbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 16px; font-size: 14px; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; background: var(--paper); padding: 7px 14px; cursor: pointer; font-weight: 500; color: var(--ink); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: linear-gradient(135deg, var(--saffron), var(--marigold)); color: #3a1604; font-weight: 700; }
+  .fieldpick { position: relative; }
+  .fieldpick summary { list-style: none; color: var(--ink); }
+  .fieldpick summary::-webkit-details-marker { display: none; }
+  .fpanel { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 14px 34px rgba(60, 20, 10, .25); display: grid; grid-template-columns: repeat(2, minmax(170px, 1fr)); gap: 12px 20px; width: max-content; max-width: calc(100vw - 40px); color: var(--ink); }
+  .fgroup { display: flex; flex-direction: column; gap: 4px; }
+  .fgroup b { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--maroon); }
+  .fgroup label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .ptable th[data-sort] { cursor: pointer; user-select: none; }
+  .ptable th[data-sort]:hover { color: var(--maroon); }
+  .ptable .plink { color: var(--ink); text-decoration: none; font-weight: 700; }
+  .ptable td.sorted, .pcard-link small.sorted { background: var(--sel); }
+  .pcard-link small.sorted { border-radius: 6px; padding: 0 4px; margin-left: -4px; }
+  .kstat h3 { margin: 0 0 10px; font-size: 20px; display: flex; gap: 8px; align-items: baseline; }
+  .place { font-weight: 700; white-space: nowrap; }
+
   /* Game layout */
   .top { display: grid; grid-template-columns: 1.05fr 1.6fr 1fr; gap: 18px; margin-bottom: 18px; }
   .round-hero { display: flex; flex-direction: column; gap: 14px; }
@@ -311,7 +352,8 @@
 
   @media (max-width: 1100px) { .top.kt { grid-template-columns: 1fr 1fr; } .top { grid-template-columns: 1fr 1fr; } .top .entry-panel { grid-column: 1 / -1; order: 3; } }
   @media (max-width: 720px) {
-    .home, .top, .top.kt { grid-template-columns: 1fr; }
+    .home, .top, .top.kt, .prof { grid-template-columns: 1fr; }
+    .fpanel { grid-template-columns: 1fr; }
     .outcomes { grid-template-columns: 1fr; }
     .top .entry-panel { order: 2; } .top .lb { order: 3; }
     header h1 { font-size: 28px; }
@@ -435,7 +477,8 @@ let chart = null;
 
 function route() {
   const m = location.hash.match(/^#\/game\/(\d+)/);
-  if (m) openGame(+m[1]); else showHome();
+  const pm = location.hash.match(/^#\/players(?:\/(\d+))?/);
+  if (m) openGame(+m[1]); else if (pm) pm[1] ? showProfile(+pm[1]) : showPlayers(); else showHome();
 }
 window.addEventListener('hashchange', () => { closePicker(); route(); });
 
@@ -462,9 +505,9 @@ async function showHome() {
   setTheme(null);
   G = null; if (chart) { chart.destroy(); chart = null; }
   let games = [];
-  try { games = await api('GET', '/api/games'); } catch (e) { toast(e.message); }
+  try { [games, profiles] = await Promise.all([api('GET', '/api/games'), api('GET', '/api/profiles')]); } catch (e) { toast(e.message); }
   app.innerHTML = `
-    <header>${brand('score no hisaab')}</header>
+    <header>${brand('score no hisaab')}<span class="spacer"></span><a class="btn" href="#/players"><span class="emo">👥</span> Players <span class="hi">· ખેલાડી</span></a></header>
     <div class="home">
       <div class="panel">
         <h2>New game <span class="hi">· નવી રમત</span></h2>
@@ -477,6 +520,7 @@ async function showHome() {
         <div class="field">
           <label>Players, in seating order (clockwise)</label>
           <span class="hint" style="margin-top:-4px">The emoji marks each player on the score trend chart.</span>
+          ${profiles.length ? `<div class="chips saved" id="saved"></div>` : ''}
           <div class="plist" id="plist"></div>
           <div class="row"><button class="btn" id="addp">+ Add player</button></div>
         </div>
@@ -491,10 +535,13 @@ async function showHome() {
         <div class="rules"><span id="preview"></span><br>
           <b>Banyu?</b> <span class="hi">બન્યું?</span> You score your call with a 5 after it: 0 → 5, 3 → 35, 10 → 105.</div>
         </div>
-        <div id="kopts" class="rules" ${gameKind === 'kaadi_tiri' ? '' : 'hidden'}>
+        <div id="kopts" ${gameKind === 'kaadi_tiri' ? '' : 'hidden'}>
+        <div class="field"><label for="hands">Number of hands</label><input type="number" id="hands" min="1" max="200" value="10" style="width:110px">
+          <span class="hint">The game ends after this many hands. You can add more later.</span></div>
+        <div class="rules">
           Each hand: pick who bid, their points (<b>x</b>) and the cards they call; tap who had each card to make them a partner, then say if they won.<br>
           <b>Jitya</b> <span class="hi">જીત્યા</span>: bidder <b>+2x</b>, each partner <b>+x</b>. &nbsp;
-          <b>Harya</b> <span class="hi">હાર્યા</span>: bidder <b>−x</b>. Everyone else gets 0.</div>
+          <b>Harya</b> <span class="hi">હાર્યા</span>: bidder <b>−x</b>. Everyone else gets 0.</div></div>
         <div id="copts" ${gameKind === 'cambo' ? '' : 'hidden'}>
           <div class="field"><label for="target">Play to (points)</label><input type="number" id="target" min="10" max="1000" value="100" style="width:110px"></div>
           <div class="rules">Each round: enter everyone's card total and who called Cambo. If the caller is lowest (a tie counts), they score <b>0</b> and everyone else scores their total. If not, the caller scores their total <b>+10</b> and everyone else scores <b>0</b>. If nobody calls, everyone scores their total. When someone reaches the target, the <b>lowest</b> score wins.<br>
@@ -507,15 +554,16 @@ async function showHome() {
         <h2>Saved games <span class="hi">· જૂની રમતો</span></h2>
         ${games.length ? games.map(g => {
           const leader = g.players[0];
-          const done = g.kind === 'cambo' ? !!g.finished : g.rounds_total > 0 && g.rounds_done === g.rounds_total;
+          const done = g.kind === 'judgement' ? g.rounds_total > 0 && g.rounds_done === g.rounds_total : !!g.finished;
           return `<div class="game-item">
             <div style="flex:1; min-width:0">
               <a class="title" href="#/game/${g.id}">${esc(g.name)}</a>
-              <div class="meta"><b>${KINDS[g.kind || 'judgement'].title}</b> · ${esc(g.created_at)} · ${g.kind === 'kaadi_tiri' ? `${g.rounds_done} hand${g.rounds_done === 1 ? '' : 's'} played` : g.kind === 'cambo' ? `${done ? 'Finished · ' : ''}${g.rounds_done} round${g.rounds_done === 1 ? '' : 's'} · to ${g.max_cards}` : done ? 'Finished' : `Round ${g.rounds_done + 1} of ${g.rounds_total}`}</div>
+              <div class="meta"><b>${KINDS[g.kind || 'judgement'].title}</b> · ${esc(g.created_at)} · ${g.kind === 'kaadi_tiri' ? `${done ? 'Finished · ' : ''}${g.rounds_total ? `${g.rounds_done} of ${g.rounds_total}` : g.rounds_done} hand${(g.rounds_total || g.rounds_done) === 1 ? '' : 's'}${done ? '' : ' played'}` : g.kind === 'cambo' ? `${done ? 'Finished · ' : ''}${g.rounds_done} round${g.rounds_done === 1 ? '' : 's'} · to ${g.max_cards}` : done ? 'Finished' : `Round ${g.rounds_done + 1} of ${g.rounds_total}`}</div>
               <div class="meta">${g.players.map(p => esc(p.name)).join(' · ')}</div>
               <div class="meta">${leader && g.rounds_done ? `${done ? '🏆 Winner' : 'Aagal'}: <b>${esc(leader.name)}</b> (${leader.total})` : 'Not started yet'}</div>
             </div>
             <a class="btn" href="#/game/${g.id}">${done ? 'View' : 'Continue'}</a>
+            <button type="button" class="btn ghost" data-copygame="${g.id}" title="New game with the same players and settings" aria-label="Copy ${esc(g.name)}">⧉</button>
             <button class="btn ghost danger" data-del="${g.id}" title="Delete game" aria-label="Delete ${esc(g.name)}">✕</button>
           </div>`;
         }).join('') : `<div class="empty"><div class="big emo">🃏</div><p>Haju koi game nathi.<br>Start one on the left. Chalo, ramiye!</p></div>`}
@@ -529,8 +577,31 @@ async function showHome() {
         <button type="button" class="emo-btn emo" data-emo="${i}" title="Emoji for the score trend chart">${esc(p.emoji)}</button>
         <input type="text" data-i="${i}" value="${esc(p.name)}" placeholder="Player ${i + 1}" aria-label="Player ${i + 1} name">
         <button class="btn ghost" data-rm="${i}" ${draftPlayers.length <= 2 ? 'disabled' : ''} aria-label="Remove player ${i + 1}">✕</button></div>`).join('');
-    updateMeta();
+    updateMeta(); renderSaved();
   };
+  // Saved players: tap to add them to the next empty seat (with their emoji), tap again to take them out
+  const saved = document.getElementById('saved');
+  const inDraft = name => draftPlayers.findIndex(p => p.name.trim().toLowerCase() === name.toLowerCase());
+  const renderSaved = () => {
+    if (!saved) return;
+    saved.innerHTML = `<span class="hint">Saved players:</span>` + profiles.map(p => `<button type="button" class="pchip" data-prof="${p.id}" aria-pressed="${inDraft(p.name) >= 0}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}</button>`).join('');
+  };
+  saved?.addEventListener('click', e => {
+    const b = e.target.closest('[data-prof]'); if (!b) return;
+    const p = profiles.find(x => x.id === +b.dataset.prof), at = inDraft(p.name);
+    if (at >= 0) {
+      if (draftPlayers.length > 2) draftPlayers.splice(at, 1); else draftPlayers[at].name = '';
+    } else {
+      let i = draftPlayers.findIndex(d => !d.name.trim());
+      if (i < 0) { if (draftPlayers.length >= 10) { toast('10 players at most'); return; } draftPlayers.push({ name: '', emoji: nextFreeEmoji() }); i = draftPlayers.length - 1; }
+      // Use their saved emoji unless a named player already has it; an empty seat holding it gets another
+      const taken = draftPlayers.some((d, k) => k !== i && d.name.trim() && d.emoji === p.emoji);
+      const emoji = p.emoji && !taken ? p.emoji : draftPlayers[i].emoji;
+      draftPlayers[i] = { name: p.name, emoji };
+      draftPlayers.forEach((d, k) => { if (k !== i && d.emoji === emoji) d.emoji = nextFreeEmoji(); });
+    }
+    renderPlayers();
+  });
   const updateMeta = () => {
     const names = draftPlayers.map((p, i) => p.name.trim() || `Player ${i + 1}`);
     const sel = document.getElementById('dealer'); const prev = sel.value;
@@ -545,7 +616,7 @@ async function showHome() {
     document.getElementById('preview').innerHTML =
       `<b>${rounds} rounds</b>: 1 → ${n}${peak ? ` → ${n}` : ''} → 1. Trump goes Kali ♠ · Charkat ♦ · Fallai ♣ · Laal ♥. Up to ${limit} cards each for ${names.length} players.`;
   };
-  plist.addEventListener('input', e => { if (e.target.dataset.i != null) { draftPlayers[+e.target.dataset.i].name = e.target.value; updateMeta(); } });
+  plist.addEventListener('input', e => { if (e.target.dataset.i != null) { draftPlayers[+e.target.dataset.i].name = e.target.value; updateMeta(); renderSaved(); } });
   plist.addEventListener('click', e => {
     const i = e.target.closest('[data-rm]')?.dataset.rm; if (i != null) { draftPlayers.splice(+i, 1); renderPlayers(); return; }
     const b = e.target.closest('[data-emo]');
@@ -563,6 +634,20 @@ async function showHome() {
     document.getElementById('copts').hidden = gameKind !== 'cambo';
   });
   renderPlayers();
+  if (pendingCopy) {   // fill the form from a copied game
+    const c = pendingCopy; pendingCopy = null;
+    document.getElementById('gname').value = c.name;
+    if (c.kind === 'judgement') {
+      const m = document.getElementById('maxc'); m.value = c.max_cards; m.dataset.auto = '0';
+      document.getElementById('peak').checked = !!c.repeat_peak;
+      document.getElementById('miss').value = c.miss_rule;
+      updateMeta(); document.getElementById('dealer').value = c.dealer;
+    }
+    if (c.kind === 'cambo') document.getElementById('target').value = c.target;
+    if (c.kind === 'kaadi_tiri') document.getElementById('hands').value = c.hands || 10;
+    scrollTo({ top: 0, behavior: 'smooth' });
+    toast(`Copied “${c.name}”. Change anything, then start.`, 3500);
+  }
 
   document.getElementById('create').onclick = async () => {
     const err = document.getElementById('err'); err.textContent = '';
@@ -575,7 +660,7 @@ async function showHome() {
         kind: gameKind, name: document.getElementById('gname').value, players: kept.map(({ name, emoji }) => ({ name, emoji })),
         first_dealer: dealerIdx, max_cards: +document.getElementById('maxc').value,
         repeat_peak: document.getElementById('peak').checked, miss_rule: document.getElementById('miss').value,
-        target: +document.getElementById('target').value || 100,
+        target: +document.getElementById('target').value || 100, hands: +document.getElementById('hands').value || 10,
       });
       draftPlayers = freshDraft();
       location.hash = `#/game/${g.game.id}`;
@@ -586,6 +671,225 @@ async function showHome() {
     if (!confirm('Delete this game and all its scores? This cannot be undone.')) return;
     await api('DELETE', `/api/games/${b.dataset.del}`); showHome();
   });
+}
+
+/* ---------------- Copy a game ---------------- */
+// Fill the new-game form with a saved game's type, players (in seat order, with emojis) and settings
+let pendingCopy = null;
+async function copyGame(id) {
+  let g;
+  try { g = await api('GET', `/api/games/${id}`); } catch (e) { toast(e.message); return; }
+  gameKind = g.game.kind;
+  draftPlayers = g.players.map(p => ({ name: p.name, emoji: p.emoji || DEFAULT_EMOJIS[p.seat % DEFAULT_EMOJIS.length] }));
+  pendingCopy = { ...g.game, dealer: g.game.kind === 'judgement' && g.rounds.length ? g.rounds[0].dealer_seat : 0 };
+  if (location.hash && location.hash !== '#') location.hash = ''; else showHome();
+}
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-copygame]');
+  if (b) { e.preventDefault(); copyGame(+b.dataset.copygame); }
+});
+
+/* ---------------- Players ---------------- */
+let profiles = [];
+const pct = (a, b) => b ? `${Math.round(100 * a / b)}%` : '–';
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+// A stat box; "inG" (the game it happened in) adds a link to open that game
+const tile = (v, label, inG) => `<div class="tile"><b>${v ?? '–'}</b><span>${label}</span>${v != null && inG ? `<a class="tlink" href="#/game/${inG.id}" title="Open ${esc(inG.name)} (${shortDate(inG.date)})">${esc(inG.name)} →</a>` : ''}</div>`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const shortDate = d => d ? new Date(d.replace(' ', 'T')).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '–';
+
+// Every stat the Players page can show, as a column (list) or a line (cards), and sort by
+const PFIELDS = [
+  { k: 'games', label: 'Games', group: 'All games', get: p => p.games },
+  { k: 'wins', label: 'Wins', group: 'All games', get: p => p.wins },
+  { k: 'win_rate', label: 'Win rate', group: 'All games', get: p => p.finished ? p.wins / p.finished : null, as: 'pct' },
+  { k: 'last_played', label: 'Last played', group: 'All games', get: p => p.last_played, as: 'date' },
+  { k: 'j_games', label: 'Judgement games', group: 'Judgement', get: p => p.judgement.games },
+  { k: 'j_wins', label: 'Judgement wins', group: 'Judgement', get: p => p.judgement.wins },
+  { k: 'hit_rate', label: 'Calls made', group: 'Judgement', get: p => p.judgement.rounds ? p.judgement.hits / p.judgement.rounds : null, as: 'pct' },
+  { k: 'best_streak', label: 'Best streak', group: 'Judgement', get: p => p.judgement.best_streak || null, as: 'streak' },
+  { k: 'j_points', label: 'Judgement points', group: 'Judgement', get: p => p.judgement.games ? p.judgement.points : null },
+  { k: 'j_ppr', label: 'Points per round', group: 'Judgement', get: p => p.judgement.rounds ? p.judgement.points / p.judgement.rounds : null, as: 'dec' },
+  { k: 'best_game', label: 'Best finished game', group: 'Judgement', get: p => p.judgement.best_game },
+  { k: 'best_round', label: 'Best round', group: 'Judgement', get: p => p.judgement.best_round },
+  { k: 'kt_games', label: 'Kaadi Tiri games', group: 'Kaadi Tiri', get: p => p.kaadi_tiri.games },
+  { k: 'kt_wins', label: 'Kaadi Tiri wins', group: 'Kaadi Tiri', get: p => p.kaadi_tiri.wins },
+  { k: 'kt_bids', label: 'Times bid', group: 'Kaadi Tiri', get: p => p.kaadi_tiri.games ? p.kaadi_tiri.bids : null },
+  { k: 'kt_bid_rate', label: 'Bids won', group: 'Kaadi Tiri', get: p => p.kaadi_tiri.bids ? p.kaadi_tiri.bids_won / p.kaadi_tiri.bids : null, as: 'pct' },
+  { k: 'best_bid', label: 'Biggest bid won', group: 'Kaadi Tiri', get: p => p.kaadi_tiri.best_bid },
+  { k: 'kt_partner', label: 'Times a partner', group: 'Kaadi Tiri', get: p => p.kaadi_tiri.games ? p.kaadi_tiri.partner : null },
+  { k: 'kt_points', label: 'Kaadi Tiri points', group: 'Kaadi Tiri', get: p => p.kaadi_tiri.games ? p.kaadi_tiri.points : null },
+  { k: 'cb_games', label: 'Cambo games', group: 'Cambo', get: p => p.cambo.games },
+  { k: 'cb_wins', label: 'Cambo wins', group: 'Cambo', get: p => p.cambo.wins },
+  { k: 'cb_calls', label: 'Cambo calls', group: 'Cambo', get: p => p.cambo.games ? p.cambo.calls : null },
+  { k: 'cb_call_rate', label: 'Cambo calls made', group: 'Cambo', get: p => p.cambo.calls ? p.cambo.calls_won / p.cambo.calls : null, as: 'pct' },
+  { k: 'cb_ppr', label: 'Cambo points per round', group: 'Cambo', get: p => p.cambo.rounds ? p.cambo.points / p.cambo.rounds : null, as: 'dec' },
+];
+const PF = Object.fromEntries(PFIELDS.map(f => [f.k, f]));
+const PV_DEFAULT = { mode: 'cards', fields: ['games', 'wins', 'win_rate', 'hit_rate', 'best_streak', 'last_played'], sort: 'games', dir: 'desc' };
+let PV = (() => {
+  try { const v = { ...PV_DEFAULT, ...JSON.parse(localStorage.getItem('playersView') || '{}') };
+    v.fields = v.fields.filter(k => PF[k]); if (v.sort !== 'name' && !PF[v.sort]) v.sort = 'games'; return v; }
+  catch { return { ...PV_DEFAULT }; }
+})();
+const savePV = () => { try { localStorage.setItem('playersView', JSON.stringify(PV)); } catch {} };
+const fmtField = (f, p) => {
+  const v = f.get(p);
+  if (v == null) return '<span class="muted">–</span>';
+  return f.as === 'pct' ? `${Math.round(100 * v)}%` : f.as === 'dec' ? v.toFixed(1) : f.as === 'date' ? shortDate(v) : f.as === 'streak' ? `🔥 ${v}` : v;
+};
+function sortedProfiles() {
+  const f = PF[PV.sort], dir = PV.dir === 'asc' ? 1 : -1;
+  const key = p => PV.sort === 'name' ? p.name.toLowerCase() : f.get(p);
+  return [...profiles].sort((a, b) => {
+    const x = key(a), y = key(b);
+    if (x == null || y == null) return x == null && y == null ? 0 : x == null ? 1 : -1;   // blanks always last
+    return (x < y ? -1 : x > y ? 1 : 0) * dir || a.name.localeCompare(b.name);
+  });
+}
+
+async function showPlayers() {
+  setTheme(null); G = null; if (chart) { chart.destroy(); chart = null; }
+  try { profiles = await api('GET', '/api/profiles'); } catch (e) { toast(e.message); return; }
+  const groups = [...new Set(PFIELDS.map(f => f.group))];
+  app.innerHTML = `
+    <header><a class="btn" href="#">← Games</a>${brand('Players')}</header>
+    <div class="panel">
+      <h2>Players <span class="hi">· ખેલાડી</span></h2>
+      ${profiles.length ? `<div class="pbar">
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-mode="cards">▦ Cards</button><button type="button" data-mode="list">☰ List</button></div>
+        <label class="row" style="gap:6px">Sort by <select id="psort">
+          <option value="name">Name</option>${PFIELDS.map(f => `<option value="${f.k}">${f.label}</option>`).join('')}</select></label>
+        <button type="button" class="btn" id="pdir"></button>
+        <details class="fieldpick"><summary class="btn">Fields <span id="fcount"></span> ▾</summary>
+          <div class="fpanel">${groups.map(g => `<div class="fgroup"><b>${g}</b>${PFIELDS.filter(f => f.group === g).map(f =>
+            `<label><input type="checkbox" data-field="${f.k}"> ${f.label}</label>`).join('')}</div>`).join('')}
+            <div class="row" style="grid-column:1/-1"><button type="button" class="btn" id="freset">Reset to default</button></div></div>
+        </details>
+      </div>
+      <div id="pbody"></div>
+      <p class="hint" style="margin:16px 0 0">Everyone who has played is saved here. Start a new game and tap their name to add them.</p>`
+      : `<div class="empty"><div class="big emo">👥</div><p>No players yet.<br>They're saved here once you start a game.</p></div>`}
+    </div>`;
+  if (!profiles.length) return;
+
+  const body = document.getElementById('pbody');
+  const draw = () => {
+    savePV();
+    app.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === PV.mode));
+    document.getElementById('psort').value = PV.sort;
+    document.getElementById('pdir').textContent = PV.sort === 'name' ? (PV.dir === 'asc' ? '↑ A to Z' : '↓ Z to A') : (PV.dir === 'asc' ? '↑ Low to high' : '↓ High to low');
+    app.querySelectorAll('[data-field]').forEach(c => c.checked = PV.fields.includes(c.dataset.field));
+    document.getElementById('fcount').textContent = `(${PV.fields.length})`;
+    const fields = PV.fields.map(k => PF[k]), list = sortedProfiles();
+    const arrow = k => PV.sort === k ? (PV.dir === 'asc' ? ' ↑' : ' ↓') : '';
+    body.innerHTML = PV.mode === 'list' ? `<div class="sheet-wrap"><table class="sheet ptable">
+        <thead><tr><th>#</th><th data-sort="name" style="text-align:left">Player${arrow('name')}</th>${fields.map(f => `<th data-sort="${f.k}" title="Sort by ${f.label}">${f.label}${arrow(f.k)}</th>`).join('')}</tr></thead>
+        <tbody>${list.map((p, i) => `<tr data-prof="${p.id}"><td class="lbl">${i + 1}</td>
+          <td style="text-align:left"><a class="plink" href="#/players/${p.id}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}</a></td>
+          ${fields.map(f => `<td class="num ${PV.sort === f.k ? 'sorted' : ''}">${fmtField(f, p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+      : `<div class="pgrid">${list.map(p => `<a class="pcard-link" href="#/players/${p.id}"><span class="em emo">${esc(p.emoji || '🙂')}</span>
+          <span style="min-width:0"><b>${esc(p.name)}</b>${fields.map(f => `<small class="${PV.sort === f.k ? 'sorted' : ''}">${f.label}: <b>${fmtField(f, p)}</b></small>`).join('')}</span></a>`).join('')}</div>`;
+    body.querySelectorAll('[data-sort]').forEach(th => th.onclick = () => {
+      const k = th.dataset.sort;
+      if (PV.sort === k) PV.dir = PV.dir === 'asc' ? 'desc' : 'asc'; else { PV.sort = k; PV.dir = k === 'name' ? 'asc' : 'desc'; }
+      draw();
+    });
+    body.querySelectorAll('tr[data-prof]').forEach(tr => tr.onclick = () => location.hash = `#/players/${tr.dataset.prof}`);
+  };
+  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { PV.mode = b.dataset.mode; draw(); });
+  document.getElementById('psort').onchange = e => { PV.sort = e.target.value; PV.dir = PV.sort === 'name' ? 'asc' : 'desc'; draw(); };
+  document.getElementById('pdir').onclick = () => { PV.dir = PV.dir === 'asc' ? 'desc' : 'asc'; draw(); };
+  app.querySelectorAll('[data-field]').forEach(c => c.onchange = () => {
+    PV.fields = PFIELDS.map(f => f.k).filter(k => k === c.dataset.field ? c.checked : PV.fields.includes(k)); draw();
+  });
+  document.getElementById('freset').onclick = () => { PV = { ...PV_DEFAULT, mode: PV.mode }; draw(); };
+  draw();
+}
+
+async function showProfile(id) {
+  setTheme(null); G = null; if (chart) { chart.destroy(); chart = null; }
+  try { profiles = await api('GET', '/api/profiles'); } catch (e) { toast(e.message); return; }
+  const p = profiles.find(x => x.id === id);
+  if (!p) { toast('Player not found'); location.hash = '#/players'; return; }
+  const j = p.judgement, k = p.kaadi_tiri, c = p.cambo;
+  const placeHtml = h => !h.played ? '<span class="muted">Not started</span>'
+    : h.won ? '<span class="place">🏆 Won</span>'
+    : `<span class="place">${['', '🥇', '🥈', '🥉'][h.place] || ''} ${ordinal(h.place)}</span> <span class="muted">of ${h.of}${h.finished ? '' : ' so far'}</span>`;
+  app.innerHTML = `
+    <header><a class="btn" href="#/players">← Players</a>${brand(esc(p.name))}</header>
+    <div class="prof">
+      <div class="panel who">
+        <button type="button" class="emo-btn emo big-emo" id="pemo" title="Change emoji">${esc(p.emoji || '🙂')}</button>
+        <div id="pname"><h1 class="display">${esc(p.name)}</h1></div>
+        <button type="button" class="btn ghost" id="rename">✎ Rename</button>
+        <div class="tiles">
+          ${tile(p.games, 'games played')}
+          ${tile(p.wins, 'wins')}
+          ${tile(pct(p.wins, p.finished), `won (of ${plural(p.finished, 'finished game')})`)}
+          ${tile(shortDate(p.last_played), 'last played')}
+        </div>
+        <p class="hint" style="margin:0">The emoji is used for ${esc(p.name)} in new games.</p>
+      </div>
+      <div class="panel">
+        <h2>Record <span class="hi">· રેકોર્ડ</span></h2>
+        ${j.games ? `<div class="kstat"><h3 class="display">♠ Judgement <span class="hi">${plural(j.games, 'game')}</span></h3><div class="tiles">
+          ${tile(j.wins, 'wins')}
+          ${tile(pct(j.hits, j.rounds), `calls made (${j.hits} of ${j.rounds})`)}
+          ${tile(j.best_streak ? `🔥 ${j.best_streak}` : 0, 'best hit streak', j.best_streak_in)}
+          ${tile(j.points, 'total points')}
+          ${tile(j.rounds ? (j.points / j.rounds).toFixed(1) : null, 'points per round')}
+          ${tile(j.best_game, 'best finished game', j.best_game_in)}
+          ${tile(j.best_round, 'best round', j.best_round_in)}
+        </div></div>` : ''}
+        ${k.games ? `<div class="kstat"><h3 class="display">♣ Kaadi Tiri <span class="hi">${plural(k.games, 'game')} · ${plural(k.hands, 'hand')}</span></h3><div class="tiles">
+          ${tile(k.wins, 'wins')}
+          ${tile(k.bids, 'times bid')}
+          ${tile(pct(k.bids_won, k.bids), `bids won (${k.bids_won} of ${k.bids})`)}
+          ${tile(k.best_bid, 'biggest bid won', k.best_bid_in)}
+          ${tile(k.partner, 'times a partner')}
+          ${tile(k.points, 'total points')}
+        </div></div>` : ''}
+        ${c.games ? `<div class="kstat"><h3 class="display">◆ Cambo <span class="hi">${plural(c.games, 'game')} · ${plural(c.rounds, 'round')}</span></h3><div class="tiles">
+          ${tile(c.wins, 'wins')}
+          ${tile(c.calls, 'Cambo calls')}
+          ${tile(pct(c.calls_won, c.calls), `calls made (${c.calls_won} of ${c.calls})`)}
+          ${tile(c.rounds ? (c.points / c.rounds).toFixed(1) : null, 'points per round (lower is better)')}
+        </div></div>` : ''}
+        ${p.games ? '' : `<div class="empty"><p>No games yet.</p></div>`}
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Games <span class="hi">· રમતો</span></h2>
+      ${p.history.map(h => `<div class="game-item">
+        <span class="emo" style="font-size:26px">${esc(h.emoji || p.emoji || '🙂')}</span>
+        <div style="flex:1; min-width:0">
+          <a class="title" href="#/game/${h.game_id}">${esc(h.name)}</a>
+          <div class="meta"><b>${KINDS[h.kind].title}</b> · ${shortDate(h.date)} · ${h.kind === 'kaadi_tiri' ? plural(h.played, 'hand') : plural(h.played, 'round')}</div>
+        </div>
+        <div style="text-align:right"><div>${placeHtml(h)}</div><div class="meta num">${h.total} points</div></div>
+      </div>`).join('') || '<div class="empty"><p>No games yet.</p></div>'}
+    </div>`;
+
+  const save = async body => {
+    try { await api('PUT', `/api/profiles/${p.id}`, body); showProfile(p.id); }
+    catch (e) { toast(e.message); }
+  };
+  const pe = document.getElementById('pemo');
+  pe.onclick = () => openPicker(pe, p.emoji, [], em => { closePicker(); save({ emoji: em }); });
+  document.getElementById('rename').onclick = e => {
+    e.target.hidden = true;
+    const box = document.getElementById('pname');
+    box.innerHTML = `<div class="row" style="justify-content:center"><input type="text" id="newname" value="${esc(p.name)}" aria-label="New name">
+      <button class="btn primary" id="okname">Save</button><button class="btn ghost" id="noname">Cancel</button></div>
+      <p class="hint" style="margin:6px 0 0">Also renames ${esc(p.name)} in all saved games.</p>`;
+    const inp = document.getElementById('newname'); inp.focus(); inp.select();
+    const ok = () => inp.value.trim() && inp.value.trim() !== p.name ? save({ name: inp.value.trim() }) : showProfile(p.id);
+    document.getElementById('okname').onclick = ok;
+    document.getElementById('noname').onclick = () => showProfile(p.id);
+    inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') showProfile(p.id); };
+  };
 }
 
 /* ---------------- Game ---------------- */
@@ -668,6 +972,7 @@ function renderGame() {
       <span class="spacer"></span>
       <span class="sub">${doneCount} of ${G.rounds.length} rounds played · miss = ${G.game.miss_rule === 'negative' ? 'minus' : '0'}</span>
       <button type="button" class="btn" data-addset title="Play 1 → ${n} → 1 again in this game">+ Add ${setSize} more rounds</button>
+      <button type="button" class="btn ghost" data-copygame="${G.game.id}" title="New game with the same players and settings">⧉ Copy game</button>
     </header>
 
     <div class="top">
@@ -1062,6 +1367,7 @@ function renderKT() {
   const last = rounds[rounds.length - 1];
   const ranked = [...G.players].sort((a, b) => final[b.id] - final[a.id] || a.seat - b.seat);
   const editing = KT.editId != null;
+  const limit = G.game.hands || 0, over = limit > 0 && rounds.length >= limit;
   const handNo = editing ? rounds.find(r => r.id === KT.editId).round_no : rounds.length + 1;
   const bidder = KT.bidder != null ? pById(KT.bidder) : null;
   const x = KT.bid;
@@ -1074,11 +1380,23 @@ function renderKT() {
       <a class="btn" href="#">← Games</a>
       ${brand(esc(G.game.name), 'kaadi_tiri')}
       <span class="spacer"></span>
-      <span class="sub">${rounds.length} hand${rounds.length === 1 ? '' : 's'} played</span>
+      <span class="sub">${limit ? `${rounds.length} of ${limit}` : rounds.length} hand${(limit || rounds.length) === 1 ? '' : 's'} played</span>
+      <label class="sub row" style="gap:6px">Hands <input type="number" id="kthands" min="${Math.max(1, rounds.length)}" max="200" value="${limit || ''}" placeholder="no limit" style="width:84px" title="How many hands this game lasts"></label>
+      <button type="button" class="btn ghost" data-copygame="${G.game.id}" title="New game with the same players and settings">⧉ Copy game</button>
     </header>
 
     <div class="top kt">
-      <div class="panel entry-panel">
+      ${over && !editing ? `<div class="panel entry-panel">
+        <h2>Ramat puri <span class="hi">· પરિણામ</span></h2>
+        <div class="winner"><div class="trophy emo">🏆</div>
+          <div class="display">${ranked.filter(p => final[p.id] === final[ranked[0].id]).map(p => esc(p.name)).join(' &amp; ')} jitya!</div>
+          <div class="muted">${final[ranked[0].id]} points after ${limit} hands</div>
+          <div class="row" style="justify-content:center; margin-top:12px">
+            <button type="button" class="btn primary" data-morehands="5">+ Play 5 more hands</button>
+            <button type="button" class="btn" data-copygame="${G.game.id}" title="New game with the same players and settings">⧉ Copy game</button>
+          </div></div>
+        <p class="hint" style="text-align:center">Click a hand below to fix a mistake.</p>
+      </div>` : `<div class="panel entry-panel">
         <h2>${editing ? `Edit hand ${handNo}` : `Hand ${handNo}`} <span class="hi">· ${editing ? 'બાજી સુધારો' : 'નવી બાજી'}</span></h2>
 
         <div class="step">
@@ -1126,7 +1444,7 @@ function renderKT() {
           <div class="err" id="kterr"></div>
           ${editing ? `<div class="row"><button class="btn" id="ktcancel">Cancel edit</button><button class="btn ghost danger" id="ktdel">Delete this hand</button></div>` : ''}
         </div>
-      </div>
+      </div>`}
 
       <div class="panel lb">
         <h2>Leaderboard <span class="hi">· કોણ આગળ?</span></h2>
@@ -1207,8 +1525,14 @@ function renderKT() {
     if (t.dataset.bstep) { KT.bid = Math.max(5, (KT.bid || 0) + +t.dataset.bstep); return renderKT(); }
     if (t.dataset.won) return ktSave(t.dataset.won === '1');
   });
+  const setHands = async hands => {
+    try { G = await api('PUT', `/api/games/${G.game.id}/hands`, { hands }); renderKT(); toast(hands ? `Playing ${hands} hands` : 'No hand limit'); }
+    catch (e) { toast(e.message); renderKT(); }
+  };
+  document.getElementById('kthands').onchange = e => setHands(Math.floor(+e.target.value || 0));
+  app.querySelectorAll('[data-morehands]').forEach(b => b.onclick = () => setHands(rounds.length + +b.dataset.morehands));
   const bidEl = document.getElementById('ktbid');
-  bidEl.addEventListener('change', () => { KT.bid = Math.max(0, Math.floor(+bidEl.value || 0)); renderKT(); });
+  if (bidEl) bidEl.addEventListener('change', () => { KT.bid = Math.max(0, Math.floor(+bidEl.value || 0)); renderKT(); });
   const cancel = document.getElementById('ktcancel'); if (cancel) cancel.onclick = () => { ktReset(); renderKT(); };
   const del = document.getElementById('ktdel');
   if (del) del.onclick = async () => {
@@ -1229,7 +1553,11 @@ async function ktSave(won) {
     G = editing ? await api('PUT', `/api/games/${G.game.id}/kt-rounds/${KT.editId}`, body)
                 : await api('POST', `/api/games/${G.game.id}/kt-rounds`, body);
     ktReset(); renderKT();
-    toast(editing ? 'Hand updated ✓' : won ? `Shabash ${name}! ${x} ni boli puri 🎉` : `Arere! ${name} ${x} chuki gaya 😅`);
+    if (!editing && G.game.hands && G.rounds.length === G.game.hands) {
+      const run = Object.fromEntries(G.players.map(p => [p.id, G.rounds.reduce((a, r) => a + r.scores[p.id], 0)]));
+      const hi = Math.max(...Object.values(run));
+      toast(`Ramat puri! 🏆 ${G.players.filter(p => run[p.id] === hi).map(p => p.name).join(' & ')} jitya`, 5000); petals();
+    } else toast(editing ? 'Hand updated ✓' : won ? `Shabash ${name}! ${x} ni boli puri 🎉` : `Arere! ${name} ${x} chuki gaya 😅`);
   } catch (e) { document.getElementById('kterr').textContent = e.message; }
 }
 
@@ -1274,6 +1602,7 @@ function renderCB() {
       ${brand(esc(G.game.name), 'cambo')}
       <span class="spacer"></span>
       <span class="sub">${rounds.length} round${rounds.length === 1 ? '' : 's'} played · to ${target} · lowest wins</span>
+      <button type="button" class="btn ghost" data-copygame="${G.game.id}" title="New game with the same players and settings">⧉ Copy game</button>
     </header>
 
     <div class="top kt">

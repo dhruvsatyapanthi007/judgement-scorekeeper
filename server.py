@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS games (
   max_cards INTEGER NOT NULL,
   repeat_peak INTEGER NOT NULL DEFAULT 1,
   miss_rule TEXT NOT NULL DEFAULT 'zero',
-  kind TEXT NOT NULL DEFAULT 'judgement'      -- 'judgement', 'kaadi_tiri' or 'cambo' (Cambo keeps its target score in max_cards)
+  kind TEXT NOT NULL DEFAULT 'judgement'      -- 'judgement', 'kaadi_tiri' or 'cambo' (Cambo keeps its target score in max_cards,
+                                              -- Kaadi Tiri its number of hands, 0 = no limit)
 );
 CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY,
@@ -81,6 +82,13 @@ CREATE TABLE IF NOT EXISTS kt_partners (
   round_id INTEGER NOT NULL REFERENCES kt_rounds(id) ON DELETE CASCADE,
   player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   PRIMARY KEY (round_id, player_id)
+);
+-- Saved players: one per person, matched to the players in each game by name (any letter case)
+CREATE TABLE IF NOT EXISTS profiles (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  emoji TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 -- Cambo: one row per round; totals = {"player_id": card total}, caller = who called Cambo (NULL if nobody did)
 CREATE TABLE IF NOT EXISTS cb_rounds (
@@ -140,10 +148,45 @@ def kt_rounds(conn, gid, player_ids):
     return out
 
 
-def save_kt_round(conn, gid, body, rid=None):
+KT_DEFAULT_HANDS = 10
+
+
+def kt_hands_limit(v):
+    try:
+        v = int(v or 0)
+    except (TypeError, ValueError):
+        raise ApiError("Enter the number of hands")
+    if not 0 <= v <= 200:
+        raise ApiError("Play between 1 and 200 hands")
+    return v
+
+
+def kt_game(conn, gid):
     g = conn.execute("SELECT * FROM games WHERE id=? AND kind='kaadi_tiri'", (gid,)).fetchone()
     if not g:
         raise ApiError("Game not found", 404)
+    return g
+
+
+def kt_played(conn, gid):
+    return conn.execute("SELECT COUNT(*) FROM kt_rounds WHERE game_id=?", (gid,)).fetchone()[0]
+
+
+def set_kt_hands(conn, gid, body):
+    """Change how many hands a Kaadi Tiri game lasts (0 = no limit). Can't go below the hands already played."""
+    kt_game(conn, gid)
+    hands, played = kt_hands_limit(body.get("hands")), kt_played(conn, gid)
+    if hands and hands < played:
+        raise ApiError(f"{played} hands are already played")
+    conn.execute("UPDATE games SET max_cards=? WHERE id=?", (hands, gid))
+    conn.commit()
+    return load_game(conn, gid)
+
+
+def save_kt_round(conn, gid, body, rid=None):
+    g = kt_game(conn, gid)
+    if rid is None and g["max_cards"] and kt_played(conn, gid) >= g["max_cards"]:
+        raise ApiError(f"All {g['max_cards']} hands are played. Add more hands to keep going.")
     players = {r[0] for r in conn.execute("SELECT id FROM players WHERE game_id=?", (gid,))}
     bidder = int(body["bidder_id"])
     bid = int(body["bid"])
@@ -298,7 +341,7 @@ def load_game(conn, gid):
     players = [dict(r) for r in conn.execute(
         "SELECT id, seat, name, emoji FROM players WHERE game_id=? ORDER BY seat", (gid,))]
     if g["kind"] == "kaadi_tiri":
-        return {"game": dict(g), "players": players,
+        return {"game": {**dict(g), "hands": g["max_cards"]}, "players": players,
                 "rounds": kt_rounds(conn, gid, [p["id"] for p in players])}
     if g["kind"] == "cambo":
         return {"game": {**dict(g), "target": g["max_cards"] or CB_DEFAULT_TARGET, "penalty": CB_PENALTY}, "players": players,
@@ -325,7 +368,8 @@ def list_games(conn):
                 p["total"] = sum(r["scores"][str(p["id"])] for r in rounds)
             plist.sort(key=lambda p: (-p["total"], p["seat"]))
             out.append({**dict(g), "players": [{"name": p["name"], "emoji": p["emoji"], "total": p["total"]} for p in plist],
-                        "rounds_total": None, "rounds_done": len(rounds)})
+                        "rounds_total": g["max_cards"] or None, "rounds_done": len(rounds),
+                        "finished": bool(g["max_cards"]) and len(rounds) >= g["max_cards"]})
             continue
         if g["kind"] == "cambo":
             plist = [dict(p) for p in conn.execute(
@@ -361,10 +405,12 @@ def create_game(conn, body):
         raise ApiError("Player names must be unique")
     if kind == "kaadi_tiri":
         name = str(body.get("name") or "").strip() or "Kaadi Tiri night"
-        gid = conn.execute("INSERT INTO games(name, max_cards, kind) VALUES (?,0,'kaadi_tiri')", (name,)).lastrowid
+        hands = kt_hands_limit(body.get("hands", KT_DEFAULT_HANDS))
+        gid = conn.execute("INSERT INTO games(name, max_cards, kind) VALUES (?,?,'kaadi_tiri')", (name, hands)).lastrowid
         for seat, pname in enumerate(names):
             conn.execute("INSERT INTO players(game_id, seat, name, emoji) VALUES (?,?,?,?)",
                          (gid, seat, pname, emojis[seat]))
+        save_profiles(conn, zip(names, emojis))
         conn.commit()
         return load_game(conn, gid)
     if kind == "cambo":
@@ -376,6 +422,7 @@ def create_game(conn, body):
         for seat, pname in enumerate(names):
             conn.execute("INSERT INTO players(game_id, seat, name, emoji) VALUES (?,?,?,?)",
                          (gid, seat, pname, emojis[seat]))
+        save_profiles(conn, zip(names, emojis))
         conn.commit()
         return load_game(conn, gid)
     n = len(names)
@@ -394,6 +441,7 @@ def create_game(conn, body):
     for seat, pname in enumerate(names):
         conn.execute("INSERT INTO players(game_id, seat, name, emoji) VALUES (?,?,?,?)",
                      (gid, seat, pname, emojis[seat]))
+    save_profiles(conn, zip(names, emojis))
     for i, cards in enumerate(schedule(max_cards, repeat_peak)):
         dealer = (first_dealer + i) % n
         conn.execute(
@@ -401,6 +449,118 @@ def create_game(conn, body):
             (gid, i + 1, cards, TRUMPS[i % 4], dealer, (dealer + 1) % n))
     conn.commit()
     return load_game(conn, gid)
+
+
+def save_profiles(conn, people):
+    """Make a profile for each (name, emoji) that doesn't have one yet."""
+    for name, emoji in people:
+        conn.execute("INSERT OR IGNORE INTO profiles(name, emoji) VALUES (?,?)", (name.strip(), emoji))
+
+
+def place_of(totals, pid, low_wins=False):
+    """1 + how many players finished strictly ahead."""
+    mine = totals[pid]
+    return 1 + sum((t < mine) if low_wins else (t > mine) for t in totals.values())
+
+
+def best_run(flags):
+    best = run = 0
+    for f in flags:
+        run = run + 1 if f else 0
+        best = max(best, run)
+    return best
+
+
+def profile_stats(conn):
+    """Every profile with their record across all saved games, worked out from the score sheets."""
+    stats = {}
+    for p in conn.execute("SELECT * FROM profiles ORDER BY name"):
+        stats[p["name"].lower()] = {
+            "id": p["id"], "name": p["name"], "emoji": p["emoji"], "games": 0, "wins": 0, "finished": 0, "last_played": None,
+            "judgement": {"games": 0, "wins": 0, "rounds": 0, "hits": 0, "points": 0, "best_streak": 0, "best_game": None, "best_round": None},
+            "kaadi_tiri": {"games": 0, "wins": 0, "hands": 0, "bids": 0, "bids_won": 0, "partner": 0, "points": 0, "best_bid": None},
+            "cambo": {"games": 0, "wins": 0, "rounds": 0, "calls": 0, "calls_won": 0, "points": 0},
+            "history": []}
+    for gid, in conn.execute("SELECT id FROM games ORDER BY id DESC").fetchall():
+        G = load_game(conn, gid)
+        g, players, rounds, kind = G["game"], G["players"], G["rounds"], G["game"]["kind"]
+        ids = [p["id"] for p in players]
+        low_wins = kind == "cambo"
+        if kind == "judgement":
+            done = [r for r in rounds if all((r["entries"].get(str(i)) or {}).get("tricks") is not None for i in ids)]
+            totals = {i: sum(r["entries"][str(i)]["score"] or 0 for r in done) for i in ids}
+            finished = bool(rounds) and len(done) == len(rounds)
+            played = len(done)
+        elif kind == "kaadi_tiri":
+            totals = {i: sum(r["scores"][str(i)] for r in rounds) for i in ids}
+            finished, played = bool(g["hands"]) and len(rounds) >= g["hands"], len(rounds)
+        else:
+            totals = {i: sum(r["points"][str(i)] for r in rounds) for i in ids}
+            finished = bool(rounds) and max(totals.values()) >= g["target"]
+            played = len(rounds)
+        for p in players:
+            s = stats.get(p["name"].strip().lower())
+            if not s:
+                continue
+            pid, k = p["id"], s[kind]
+            here = {"id": gid, "name": g["name"], "date": g["created_at"]}   # where a best happened
+            place = place_of(totals, pid, low_wins) if played else None
+            won = finished and place == 1
+            s["games"] += 1; k["games"] += 1
+            s["finished"] += finished; s["wins"] += won
+            s["last_played"] = max(filter(None, [s["last_played"], g["created_at"]]))
+            if kind == "judgement":
+                mine = [r["entries"][str(pid)] for r in done]
+                hits = [e["bid"] == e["tricks"] for e in mine]
+                k["wins"] += won; k["rounds"] += len(mine); k["hits"] += sum(hits); k["points"] += totals[pid]
+                # Games are read newest first, so on a tie the most recent game is kept
+                if best_run(hits) > k["best_streak"]:
+                    k["best_streak"], k["best_streak_in"] = best_run(hits), here
+                if finished and (k["best_game"] is None or totals[pid] > k["best_game"]):
+                    k["best_game"], k["best_game_in"] = totals[pid], here
+                for e in mine:
+                    if k["best_round"] is None or e["score"] > k["best_round"]:
+                        k["best_round"], k["best_round_in"] = e["score"], here
+            elif kind == "kaadi_tiri":
+                k["wins"] += won; k["hands"] += len(rounds); k["points"] += totals[pid]
+                for r in rounds:
+                    if r["bidder_id"] == pid:
+                        k["bids"] += 1; k["bids_won"] += r["won"]
+                        if r["won"] and (k["best_bid"] is None or r["bid"] > k["best_bid"]):
+                            k["best_bid"], k["best_bid_in"] = r["bid"], here
+                    k["partner"] += pid in r["partners"]
+            else:
+                k["wins"] += won; k["rounds"] += len(rounds); k["points"] += totals[pid]
+                for r in rounds:
+                    if r["caller_id"] == pid:
+                        k["calls"] += 1; k["calls_won"] += r["caller_ok"]
+            s["history"].append({"game_id": gid, "name": g["name"], "kind": kind, "date": g["created_at"],
+                                 "total": totals[pid], "place": place, "of": len(players), "played": played,
+                                 "finished": finished, "won": won, "emoji": p["emoji"]})
+    return sorted(stats.values(), key=lambda s: (-s["games"], s["name"].lower()))
+
+
+def update_profile(conn, pid, body):
+    p = conn.execute("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone()
+    if not p:
+        raise ApiError("Player not found", 404)
+    if "emoji" in body:
+        emoji = clean_emoji(body.get("emoji"))
+        if not emoji:
+            raise ApiError("Pick an emoji")
+        conn.execute("UPDATE profiles SET emoji=? WHERE id=?", (emoji, pid))
+    if "name" in body:
+        name = str(body.get("name") or "").strip()
+        if not name:
+            raise ApiError("Enter a name")
+        other = conn.execute("SELECT 1 FROM profiles WHERE name=? AND id<>?", (name, pid)).fetchone()
+        if other:
+            raise ApiError(f"There's already a player called {name}")
+        # Rename them in their saved games too, so their record follows the new name
+        conn.execute("UPDATE players SET name=? WHERE lower(trim(name))=lower(?)", (name, p["name"]))
+        conn.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
+    conn.commit()
+    return next(s for s in profile_stats(conn) if s["id"] == pid)
 
 
 def judgement_game(conn, gid):
@@ -561,6 +721,14 @@ class Handler(BaseHTTPRequestHandler):
                     conn.execute("DELETE FROM cb_rounds WHERE id=? AND game_id=?", (int(m[2]), int(m[1])))
                     conn.commit()
                     return self.send_json(load_game(conn, int(m[1])))
+                if path == "/api/profiles" and method == "GET":
+                    return self.send_json(profile_stats(conn))
+                m = re.fullmatch(r"/api/profiles/(\d+)", path)
+                if m and method == "PUT":
+                    return self.send_json(update_profile(conn, int(m[1]), self.read_body()))
+                m = re.fullmatch(r"/api/games/(\d+)/hands", path)
+                if m and method == "PUT":
+                    return self.send_json(set_kt_hands(conn, int(m[1]), self.read_body()))
                 m = re.fullmatch(r"/api/games/(\d+)/sets", path)
                 if m and method == "POST":
                     return self.send_json(add_set(conn, int(m[1])), 201)
@@ -603,6 +771,8 @@ def init_db():
             conn.execute("ALTER TABLE players ADD COLUMN emoji TEXT")
         for pid, seat in conn.execute("SELECT id, seat FROM players WHERE emoji IS NULL").fetchall():
             conn.execute("UPDATE players SET emoji=? WHERE id=?", (DEFAULT_EMOJIS[seat % len(DEFAULT_EMOJIS)], pid))
+        # Everyone who has played gets a profile, with the emoji from their latest game
+        save_profiles(conn, conn.execute("SELECT name, emoji FROM players ORDER BY id DESC").fetchall())
         conn.commit()
 
 

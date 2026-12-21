@@ -20,6 +20,7 @@ The games are played with real cards at the table; this app is the score sheet. 
 
 ## Kaadi Tiri
 
+- **Number of hands** — set when starting (10 by default). The game ends after that many hands and shows the winner; add 5 more hands or change the number from the game header any time (leave it empty for no limit).
 - **Each hand** — pick who bid, the points they asked (x), the cards they call, and (optionally) the trump suit. Then the app asks: did the bidder win?
 - **Called cards and partners** — call up to ceil(n/2) cards (A ♦, K ♠, …), each marked *1st* or *2nd* copy for two-deck games. When a called card shows up, tap who had it: that player becomes a partner (the bidder holding their own card doesn't count).
 - **Scoring** — bidder wins (*Jitya*): bidder **+2x**, each partner **+x**. Bidder loses (*Harya*): bidder **−x**, partners 0. Everyone else always gets 0.
@@ -34,10 +35,19 @@ The games are played with real cards at the table; this app is the score sheet. 
 
 ## All games
 
+- **Copy a game** — the ⧉ button on a saved game (or "Copy game" inside one) fills the new-game form with the same game type, players, seat order, emojis and settings. Change anything, then start.
 - **Chart emojis** — pick an emoji for each player from ~190 (search by name, e.g. "chai" or "patang"), paste any emoji, or type initials. It marks their line on the score trend chart, and the leader gets a 👑. Change them mid-game from the buttons under the chart.
 - **Focus the chart** — click a name above the chart to show only that player, click again to show everyone; Ctrl-click (⌘-click) hides a player, and clicking a crossed-out name brings them back.
 - **Gujarati touch** — suit names Kali ♠, Charkat ♦, Fallai ♣, Laal ♥; Raja / Rani / Gulam on the leaderboard; Gujarati labels and Gujarati-English cheers; a marigold toran and petal shower for the winner.
 - **Saved in SQLite** — games persist in `~/Library/Application Support/Judgement/judgement.db`; quit any time and resume.
+
+## Players
+
+- **Profiles** — everyone who has played is saved on the Players page, with their emoji. Open a player to see their record in each game: games, wins, Judgement calls made and best streak, Kaadi Tiri bids won and times a partner, Cambo calls, and every game they played with their finishing place.
+- **Quick setup** — when starting a game, tap saved players to fill the seats with their names and emojis.
+- **Cards or list** — view players as cards or as a table. Pick which stats to show under **Fields**, and sort by any of them (click a column heading in the list to sort, click again to flip). Your choice is remembered.
+- **Where the bests happened** — best hit streak, best finished game, best round and biggest bid won each link to the game they came from.
+- **Rename or change emoji** — on a player's page. Renaming also renames them in their saved games. Players are matched by name, so use the same spelling each time.
 
 ## Run it
 
