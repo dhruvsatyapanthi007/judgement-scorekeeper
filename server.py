@@ -39,8 +39,9 @@ CREATE TABLE IF NOT EXISTS games (
   max_cards INTEGER NOT NULL,
   repeat_peak INTEGER NOT NULL DEFAULT 1,
   miss_rule TEXT NOT NULL DEFAULT 'zero',
-  kind TEXT NOT NULL DEFAULT 'judgement'      -- 'judgement', 'kaadi_tiri' or 'cambo' (Cambo keeps its target score in max_cards,
+  kind TEXT NOT NULL DEFAULT 'judgement',     -- 'judgement', 'kaadi_tiri' or 'cambo' (Cambo keeps its target score in max_cards,
                                               -- Kaadi Tiri its number of hands, 0 = no limit)
+  ended INTEGER NOT NULL DEFAULT 0            -- Judgement: ended early by hand (the rounds left aren't played)
 );
 CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY,
@@ -84,11 +85,14 @@ CREATE TABLE IF NOT EXISTS kt_partners (
   player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   PRIMARY KEY (round_id, player_id)
 );
--- Saved players: one per person, matched to the players in each game by name (any letter case)
+-- Saved players: one per person; players in each game point here (players.profile_id)
 CREATE TABLE IF NOT EXISTS profiles (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,   -- @handle: tells apart people with the same name
+  name TEXT NOT NULL COLLATE NOCASE,
   emoji TEXT,
+  nickname TEXT,                                  -- optional: what everyone calls them
+  note TEXT,                                      -- optional: e.g. "cousin from Surat"
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 -- Cambo: one row per round; totals = {"player_id": card total}, caller = who called Cambo (NULL if nobody did)
@@ -100,6 +104,10 @@ CREATE TABLE IF NOT EXISTS cb_rounds (
   created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 """
+
+# The saved-players table on its own, for rebuilding it in older databases
+_i = SCHEMA.index("CREATE TABLE IF NOT EXISTS profiles")
+PROFILES_SQL = SCHEMA[_i:SCHEMA.index(");", _i) + 2]
 
 
 def db():
@@ -390,7 +398,8 @@ def list_games(conn):
                  SELECT 1 FROM players p LEFT JOIN entries e ON e.player_id=p.id AND e.round_id=r.id
                  WHERE p.game_id=r.game_id AND e.tricks IS NULL)""", (g["id"],)).fetchone()[0]
         out.append({**dict(g), "players": [dict(p) for p in players],
-                    "rounds_total": total_rounds, "rounds_done": done})
+                    "rounds_total": total_rounds, "rounds_done": done,
+                    "finished": (total_rounds > 0 and done == total_rounds) or bool(g["ended"] and done)})
     return out
 
 
@@ -452,13 +461,94 @@ def create_game(conn, body):
     return load_game(conn, gid)
 
 
+USERNAME_RE = re.compile(r"[a-z0-9_.]{3,20}")
+
+
+def clean_username(v):
+    v = str(v or "").strip().lstrip("@").lower()
+    if not USERNAME_RE.fullmatch(v):
+        raise ApiError("Usernames are 3 to 20 characters: letters, numbers, _ or .")
+    return v
+
+
+def make_username(conn, name):
+    """A free username from a name: "Yash K" -> yashk, then yashk2, yashk3 …"""
+    base = re.sub(r"[^a-z0-9]", "", name.lower())[:16] or "player"
+    base = base.ljust(3, "0")
+    cand, n = base, 2
+    while conn.execute("SELECT 1 FROM profiles WHERE username=?", (cand,)).fetchone():
+        cand, n = f"{base}{n}", n + 1
+    return cand
+
+
+def check_username_free(conn, username, pid=None):
+    if conn.execute("SELECT 1 FROM profiles WHERE username=? AND id IS NOT ?", (username, pid)).fetchone():
+        raise ApiError(f"@{username} is taken. Try another username.")
+
+
+def new_profile(conn, name, emoji, username=None, nickname=None, note=None):
+    name = str(name or "").strip()
+    if not name:
+        raise ApiError("Enter a name")
+    username = clean_username(username) if username else make_username(conn, name)
+    check_username_free(conn, username)
+    return conn.execute("INSERT INTO profiles(username, name, emoji, nickname, note) VALUES (?,?,?,?,?)",
+                        (username, name, emoji, clean_text(nickname, 30), clean_text(note, 200))).lastrowid
+
+
+def clean_text(v, n):
+    v = str(v or "").strip()
+    return v[:n] or None
+
+
 def link_by_name(conn, where="profile_id IS NULL", args=()):
-    """Link players with no saved player to the one with the same name, making it if needed.
+    """Link players with no saved player to the one with that name, making a new one if nobody has it.
     Newest games first, so a new profile takes the emoji from the latest game."""
     for pid, name, emoji in conn.execute(f"SELECT id, name, emoji FROM players WHERE {where} ORDER BY id DESC", args).fetchall():
-        conn.execute("INSERT OR IGNORE INTO profiles(name, emoji) VALUES (?,?)", (name.strip(), emoji))
-        prof = conn.execute("SELECT id FROM profiles WHERE name=?", (name.strip(),)).fetchone()[0]
+        same = conn.execute("SELECT id FROM profiles WHERE name=?", (name.strip(),)).fetchall()
+        if len(same) > 1:
+            raise ApiError(f"There are {len(same)} players called {name.strip()}. Tap the right one under Saved players.")
+        prof = same[0][0] if same else new_profile(conn, name, emoji)
         conn.execute("UPDATE players SET profile_id=? WHERE id=?", (prof, pid))
+
+
+def migrate_profiles(conn):
+    """Older databases: names were unique and there were no usernames. Rebuild the table with a
+    username for everyone (made from their name), keeping every id so games stay linked."""
+    if "username" in [c[1] for c in conn.execute("PRAGMA table_info(profiles)")]:
+        return
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")   # dropping the old table mustn't unlink any players
+    old = conn.execute("SELECT * FROM profiles ORDER BY id").fetchall()
+    conn.execute(PROFILES_SQL.replace("IF NOT EXISTS profiles", "profiles_new"))
+    for p in old:
+        base = re.sub(r"[^a-z0-9]", "", p["name"].lower())[:16] or "player"
+        base, n, cand = base.ljust(3, "0"), 2, None
+        cand = base
+        while conn.execute("SELECT 1 FROM profiles_new WHERE username=?", (cand,)).fetchone():
+            cand, n = f"{base}{n}", n + 1
+        conn.execute("INSERT INTO profiles_new(id, username, name, emoji, created_at) VALUES (?,?,?,?,?)",
+                     (p["id"], cand, p["name"], p["emoji"], p["created_at"]))
+    conn.execute("DROP TABLE profiles")
+    conn.execute("ALTER TABLE profiles_new RENAME TO profiles")
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = ON")
+
+
+def create_profile(conn, body):
+    pid = new_profile(conn, body.get("name"), clean_emoji(body.get("emoji")) or "🙂", body.get("username"),
+                      body.get("nickname"), body.get("note"))
+    conn.commit()
+    return next(s for s in profile_stats(conn) if s["id"] == pid)
+
+
+def delete_profile(conn, pid):
+    if conn.execute("SELECT 1 FROM players WHERE profile_id=?", (pid,)).fetchone():
+        raise ApiError("Only players with no games can be deleted")
+    if not conn.execute("DELETE FROM profiles WHERE id=?", (pid,)).rowcount:
+        raise ApiError("Player not found", 404)
+    conn.commit()
+    return {"ok": True}
 
 
 def link_profiles(conn, gid, raw):
@@ -493,12 +583,7 @@ def relink_player(conn, gid, pid, body):
         if not prof:
             raise ApiError("Player not found", 404)
     else:
-        name = str(body.get("new_name") or "").strip()
-        if not name:
-            raise ApiError("Enter a name for the new player")
-        if conn.execute("SELECT 1 FROM profiles WHERE name=?", (name,)).fetchone():
-            raise ApiError(f"There's already a player called {name}. Pick them from the list instead.")
-        new_id = conn.execute("INSERT INTO profiles(name, emoji) VALUES (?,?)", (name, pl["emoji"])).lastrowid
+        new_id = new_profile(conn, body.get("new_name"), pl["emoji"], body.get("new_username"))
         prof = conn.execute("SELECT * FROM profiles WHERE id=?", (new_id,)).fetchone()
     clash = conn.execute("SELECT 1 FROM players WHERE game_id=? AND id<>? AND (profile_id=? OR lower(trim(name))=lower(?))",
                          (gid, pid, prof["id"], prof["name"])).fetchone()
@@ -532,7 +617,8 @@ def profile_stats(conn):
     stats = {}
     for p in conn.execute("SELECT * FROM profiles ORDER BY name"):
         stats[p["id"]] = {
-            "id": p["id"], "name": p["name"], "emoji": p["emoji"], "games": 0, "wins": 0, "finished": 0, "last_played": None,
+            "id": p["id"], "name": p["name"], "username": p["username"], "nickname": p["nickname"], "note": p["note"],
+            "joined": p["created_at"], "emoji": p["emoji"], "games": 0, "wins": 0, "finished": 0, "last_played": None,
             "judgement": {"games": 0, "wins": 0, "rounds": 0, "hits": 0, "points": 0, "best_streak": 0, "best_game": None, "best_round": None},
             "kaadi_tiri": {"games": 0, "wins": 0, "hands": 0, "bids": 0, "bids_won": 0, "partner": 0, "points": 0, "best_bid": None},
             "cambo": {"games": 0, "wins": 0, "rounds": 0, "calls": 0, "calls_won": 0, "points": 0},
@@ -545,7 +631,7 @@ def profile_stats(conn):
         if kind == "judgement":
             done = [r for r in rounds if all((r["entries"].get(str(i)) or {}).get("tricks") is not None for i in ids)]
             totals = {i: sum(r["entries"][str(i)]["score"] or 0 for r in done) for i in ids}
-            finished = bool(rounds) and len(done) == len(rounds)
+            finished = (bool(rounds) and len(done) == len(rounds)) or bool(g["ended"] and done)
             played = len(done)
         elif kind == "kaadi_tiri":
             totals = {i: sum(r["scores"][str(i)] for r in rounds) for i in ids}
@@ -565,6 +651,8 @@ def profile_stats(conn):
             s["games"] += 1; k["games"] += 1
             s["finished"] += finished; s["wins"] += won
             s["last_played"] = max(filter(None, [s["last_played"], g["created_at"]]))
+            k["finished"] = k.get("finished", 0) + finished
+            k["last_played"] = max(filter(None, [k.get("last_played"), g["created_at"]]))
             if kind == "judgement":
                 mine = [r["entries"][str(pid)] for r in done]
                 hits = [e["bid"] == e["tricks"] for e in mine]
@@ -606,13 +694,22 @@ def update_profile(conn, pid, body):
         if not emoji:
             raise ApiError("Pick an emoji")
         conn.execute("UPDATE profiles SET emoji=? WHERE id=?", (emoji, pid))
+    if "username" in body:
+        username = clean_username(body.get("username"))
+        check_username_free(conn, username, pid)
+        conn.execute("UPDATE profiles SET username=? WHERE id=?", (username, pid))
+    for field, n in (("nickname", 30), ("note", 200)):
+        if field in body:
+            conn.execute(f"UPDATE profiles SET {field}=? WHERE id=?", (clean_text(body.get(field), n), pid))
     if "name" in body:
         name = str(body.get("name") or "").strip()
         if not name:
             raise ApiError("Enter a name")
-        other = conn.execute("SELECT 1 FROM profiles WHERE name=? AND id<>?", (name, pid)).fetchone()
-        if other:
-            raise ApiError(f"There's already a player called {name}")
+        clash = conn.execute("""SELECT g.name FROM players a JOIN players b ON b.game_id=a.game_id AND b.id<>a.id
+                                JOIN games g ON g.id=a.game_id
+                                WHERE a.profile_id=? AND lower(trim(b.name))=lower(?)""", (pid, name)).fetchone()
+        if clash:
+            raise ApiError(f"Someone called {name} is already in {clash[0]}")
         # Rename them in their saved games too, so their record follows the new name
         conn.execute("UPDATE players SET name=? WHERE profile_id=?", (name, pid))
         conn.execute("UPDATE profiles SET name=? WHERE id=?", (name, pid))
@@ -627,6 +724,23 @@ def judgement_game(conn, gid):
     return g
 
 
+def rounds_done(conn, gid):
+    return conn.execute(
+        """SELECT COUNT(*) FROM rounds r WHERE r.game_id=? AND NOT EXISTS (
+             SELECT 1 FROM players p LEFT JOIN entries e ON e.player_id=p.id AND e.round_id=r.id
+             WHERE p.game_id=r.game_id AND e.tricks IS NULL)""", (gid,)).fetchone()[0]
+
+
+def end_game(conn, gid, ended):
+    """End a Judgement game early (standings after the last finished round are final), or resume it."""
+    judgement_game(conn, gid)
+    if ended and not rounds_done(conn, gid):
+        raise ApiError("Play at least one round before ending the game")
+    conn.execute("UPDATE games SET ended=? WHERE id=?", (int(bool(ended)), gid))
+    conn.commit()
+    return load_game(conn, gid)
+
+
 def add_set(conn, gid):
     """Append another full set of rounds (1 -> n -> 1). Trump and dealer carry on from the last round."""
     g = judgement_game(conn, gid)
@@ -638,6 +752,7 @@ def add_set(conn, gid):
         conn.execute(
             "INSERT INTO rounds(game_id, round_no, cards, trump, dealer_seat, first_seat) VALUES (?,?,?,?,?,?)",
             (gid, last["round_no"] + i, cards, TRUMPS[(trump + i) % 4], dealer, (dealer + 1) % n))
+    conn.execute("UPDATE games SET ended=0 WHERE id=?", (gid,))   # adding rounds picks an ended game back up
     conn.commit()
     return load_game(conn, gid)
 
@@ -669,6 +784,10 @@ def save_round(conn, gid, round_no, body):
         raise ApiError("Round not found", 404)
     players = {p["id"]: p for p in conn.execute("SELECT * FROM players WHERE game_id=?", (gid,))}
     cards = r["cards"]
+    if g["ended"]:
+        played = conn.execute("SELECT COUNT(*) FROM entries WHERE round_id=? AND tricks IS NOT NULL", (r["id"],)).fetchone()[0]
+        if played < len(players):
+            raise ApiError("This game has ended. Resume it to keep playing.")
 
     def clean(v):
         if v is None or v == "":
@@ -780,15 +899,22 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(load_game(conn, int(m[1])))
                 if path == "/api/profiles" and method == "GET":
                     return self.send_json(profile_stats(conn))
+                if path == "/api/profiles" and method == "POST":
+                    return self.send_json(create_profile(conn, self.read_body()), 201)
                 m = re.fullmatch(r"/api/profiles/(\d+)", path)
                 if m and method == "PUT":
                     return self.send_json(update_profile(conn, int(m[1]), self.read_body()))
+                if m and method == "DELETE":
+                    return self.send_json(delete_profile(conn, int(m[1])))
                 m = re.fullmatch(r"/api/games/(\d+)/players/(\d+)/profile", path)
                 if m and method == "PUT":
                     return self.send_json(relink_player(conn, int(m[1]), int(m[2]), self.read_body()))
                 m = re.fullmatch(r"/api/games/(\d+)/hands", path)
                 if m and method == "PUT":
                     return self.send_json(set_kt_hands(conn, int(m[1]), self.read_body()))
+                m = re.fullmatch(r"/api/games/(\d+)/end", path)
+                if m and method in ("POST", "DELETE"):
+                    return self.send_json(end_game(conn, int(m[1]), method == "POST"))
                 m = re.fullmatch(r"/api/games/(\d+)/sets", path)
                 if m and method == "POST":
                     return self.send_json(add_set(conn, int(m[1])), 201)
@@ -821,6 +947,8 @@ def init_db():
     with db() as conn:
         conn.executescript(SCHEMA)
         # Older databases: add the game type column
+        if "ended" not in [c[1] for c in conn.execute("PRAGMA table_info(games)")]:
+            conn.execute("ALTER TABLE games ADD COLUMN ended INTEGER NOT NULL DEFAULT 0")
         if "kind" not in [c[1] for c in conn.execute("PRAGMA table_info(games)")]:
             conn.execute("ALTER TABLE games ADD COLUMN kind TEXT NOT NULL DEFAULT 'judgement'")
         # Older databases: add the called-cards column for Kaadi Tiri hands
@@ -832,6 +960,7 @@ def init_db():
         for pid, seat in conn.execute("SELECT id, seat FROM players WHERE emoji IS NULL").fetchall():
             conn.execute("UPDATE players SET emoji=? WHERE id=?", (DEFAULT_EMOJIS[seat % len(DEFAULT_EMOJIS)], pid))
         # Everyone who has played gets a profile, with the emoji from their latest game
+        migrate_profiles(conn)
         if "profile_id" not in [c[1] for c in conn.execute("PRAGMA table_info(players)")]:
             conn.execute("ALTER TABLE players ADD COLUMN profile_id INTEGER REFERENCES profiles(id) ON DELETE SET NULL")
         link_by_name(conn)

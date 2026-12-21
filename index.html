@@ -161,6 +161,17 @@
   .pcard-link small.sorted { border-radius: 6px; padding: 0 4px; margin-left: -4px; }
   .kstat h3 { margin: 0 0 10px; font-size: 20px; display: flex; gap: 8px; align-items: baseline; }
   .place { font-weight: 700; white-space: nowrap; }
+  .handle { color: var(--muted); font-size: 13px; font-weight: 500; }
+  .pwho .handle { font-size: 15px; }
+  .pwho .about { color: var(--muted); font-size: 14px; margin: 0; }
+  .pform { display: grid; grid-template-columns: auto 1fr 1fr; gap: 12px 14px; align-items: end; }
+  .pform .field { margin: 0; }
+  .pform .wide { grid-column: 2 / -1; }
+  .pform .acts { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .newp { margin-bottom: 20px; }
+  #pcard .pform { grid-template-columns: 1fr; } #pcard .pform .wide { grid-column: auto; }
+  .uname { display: flex; align-items: center; gap: 4px; }
+  .uname span { color: var(--muted); font-weight: 700; }
   .sm-btn { font-size: 12px; padding: 4px 10px; color: var(--muted); }
   .relink { padding: 10px 12px 12px; margin: -4px 0 8px; background: var(--soft); border-radius: 12px; font-size: 14px; }
 
@@ -357,6 +368,7 @@
   @media (max-width: 720px) {
     .home, .top, .top.kt, .prof { grid-template-columns: 1fr; }
     .fpanel { grid-template-columns: 1fr; }
+    .pform { grid-template-columns: 1fr; } .pform .wide { grid-column: auto; }
     .outcomes { grid-template-columns: 1fr; }
     .top .entry-panel { order: 2; } .top .lb { order: 3; }
     header h1 { font-size: 28px; }
@@ -478,12 +490,39 @@ let G = null;          // loaded game
 let selNo = null;      // selected round number
 let chart = null;
 
-function route() {
+// Where you came from: the pages visited, oldest first, and how far down each one was scrolled,
+// so a back button returns to the same page at the same spot.
+const normHash = h => (h === '#' ? '' : h || '');
+const navStack = [normHash(location.hash)];
+const scrollAt = {};
+let goingBack = false;
+async function route() {
   const m = location.hash.match(/^#\/game\/(\d+)/);
   const pm = location.hash.match(/^#\/players(?:\/(\d+))?/);
-  if (m) openGame(+m[1]); else if (pm) pm[1] ? showProfile(+pm[1]) : showPlayers(); else showHome();
+  if (m) await openGame(+m[1]); else if (pm) await (pm[1] ? showProfile(+pm[1]) : showPlayers()); else await showHome();
+  scrollTo(0, goingBack ? scrollAt[normHash(location.hash)] || 0 : 0);
+  goingBack = false;
 }
-window.addEventListener('hashchange', () => { closePicker(); route(); });
+window.addEventListener('hashchange', e => {
+  closePicker();
+  const from = normHash(new URL(e.oldURL).hash), to = normHash(location.hash);
+  scrollAt[from] = scrollY;
+  if (navStack.length > 1 && navStack[navStack.length - 2] === to) { navStack.pop(); goingBack = true; }
+  else navStack.push(to);
+  route();
+});
+// The back button for a page: goes to the page you came from (named), or to `fallback` if you opened this one directly
+function backBtn(fallback, fallbackLabel) {
+  const prev = navStack.length > 1 ? navStack[navStack.length - 2] : null;
+  if (prev == null) return `<a class="btn" href="${fallback || '#'}">← ${fallbackLabel}</a>`;
+  const pm = prev.match(/^#\/players\/(\d+)/), gm = prev.match(/^#\/game\/(\d+)/);
+  const label = !prev ? 'Games' : prev === '#/players' ? 'Players'
+    : pm ? (profiles.find(x => x.id === +pm[1])?.name || 'Player') : gm ? 'Back' : 'Back';
+  return `<a class="btn" href="${prev || '#'}" data-back title="Back to where you were">← ${esc(label)}</a>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-back]') && navStack.length > 1) { e.preventDefault(); history.back(); }
+});
 
 const KINDS = {
   judgement:  { title: 'Judgement',  gu: 'જજમેન્ટ', also: 'Kachuful' },
@@ -557,11 +596,11 @@ async function showHome() {
         <h2>Saved games <span class="hi">· જૂની રમતો</span></h2>
         ${games.length ? games.map(g => {
           const leader = g.players[0];
-          const done = g.kind === 'judgement' ? g.rounds_total > 0 && g.rounds_done === g.rounds_total : !!g.finished;
+          const done = !!g.finished;
           return `<div class="game-item">
             <div style="flex:1; min-width:0">
               <a class="title" href="#/game/${g.id}">${esc(g.name)}</a>
-              <div class="meta"><b>${KINDS[g.kind || 'judgement'].title}</b> · ${esc(g.created_at)} · ${g.kind === 'kaadi_tiri' ? `${done ? 'Finished · ' : ''}${g.rounds_total ? `${g.rounds_done} of ${g.rounds_total}` : g.rounds_done} hand${(g.rounds_total || g.rounds_done) === 1 ? '' : 's'}${done ? '' : ' played'}` : g.kind === 'cambo' ? `${done ? 'Finished · ' : ''}${g.rounds_done} round${g.rounds_done === 1 ? '' : 's'} · to ${g.max_cards}` : done ? 'Finished' : `Round ${g.rounds_done + 1} of ${g.rounds_total}`}</div>
+              <div class="meta"><b>${KINDS[g.kind || 'judgement'].title}</b> · ${esc(g.created_at)} · ${g.kind === 'kaadi_tiri' ? `${done ? 'Finished · ' : ''}${g.rounds_total ? `${g.rounds_done} of ${g.rounds_total}` : g.rounds_done} hand${(g.rounds_total || g.rounds_done) === 1 ? '' : 's'}${done ? '' : ' played'}` : g.kind === 'cambo' ? `${done ? 'Finished · ' : ''}${g.rounds_done} round${g.rounds_done === 1 ? '' : 's'} · to ${g.max_cards}` : g.ended && done ? `Ended after ${g.rounds_done} of ${g.rounds_total} rounds` : done ? 'Finished' : `Round ${g.rounds_done + 1} of ${g.rounds_total}`}</div>
               <div class="meta">${g.players.map(p => esc(p.name)).join(' · ')}</div>
               <div class="meta">${leader && g.rounds_done ? `${done ? '🏆 Winner' : 'Aagal'}: <b>${esc(leader.name)}</b> (${leader.total})` : 'Not started yet'}</div>
             </div>
@@ -587,7 +626,7 @@ async function showHome() {
   const inDraft = prof => draftPlayers.findIndex(p => p.profile_id != null ? p.profile_id === prof.id : p.name.trim().toLowerCase() === prof.name.toLowerCase());
   const renderSaved = () => {
     if (!saved) return;
-    saved.innerHTML = `<span class="hint">Saved players:</span>` + profiles.map(p => `<button type="button" class="pchip" data-prof="${p.id}" aria-pressed="${inDraft(p) >= 0}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}</button>`).join('');
+    saved.innerHTML = `<span class="hint">Saved players:</span>` + profiles.map(p => `<button type="button" class="pchip" data-prof="${p.id}" aria-pressed="${inDraft(p) >= 0}" title="@${esc(p.username)}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}${profiles.some(x => x !== p && x.name.toLowerCase() === p.name.toLowerCase()) ? ` <span class="muted">@${esc(p.username)}</span>` : ''}</button>`).join('');
   };
   saved?.addEventListener('click', e => {
     const b = e.target.closest('[data-prof]'); if (!b) return;
@@ -703,10 +742,11 @@ const shortDate = d => d ? new Date(d.replace(' ', 'T')).toLocaleDateString(unde
 
 // Every stat the Players page can show, as a column (list) or a line (cards), and sort by
 const PFIELDS = [
-  { k: 'games', label: 'Games', group: 'All games', get: p => p.games },
-  { k: 'wins', label: 'Wins', group: 'All games', get: p => p.wins },
-  { k: 'win_rate', label: 'Win rate', group: 'All games', get: p => p.finished ? p.wins / p.finished : null, as: 'pct' },
-  { k: 'last_played', label: 'Last played', group: 'All games', get: p => p.last_played, as: 'date' },
+  // These four follow the game-type filter (all games, or just the chosen type)
+  { k: 'games', label: 'Games', group: 'All games', get: p => scopeOf(p).games },
+  { k: 'wins', label: 'Wins', group: 'All games', get: p => scopeOf(p).wins },
+  { k: 'win_rate', label: 'Win rate', group: 'All games', get: p => scopeOf(p).finished ? scopeOf(p).wins / scopeOf(p).finished : null, as: 'pct' },
+  { k: 'last_played', label: 'Last played', group: 'All games', get: p => scopeOf(p).last_played, as: 'date' },
   { k: 'j_games', label: 'Judgement games', group: 'Judgement', get: p => p.judgement.games },
   { k: 'j_wins', label: 'Judgement wins', group: 'Judgement', get: p => p.judgement.wins },
   { k: 'hit_rate', label: 'Calls made', group: 'Judgement', get: p => p.judgement.rounds ? p.judgement.hits / p.judgement.rounds : null, as: 'pct' },
@@ -729,7 +769,13 @@ const PFIELDS = [
   { k: 'cb_ppr', label: 'Cambo points per round', group: 'Cambo', get: p => p.cambo.rounds ? p.cambo.points / p.cambo.rounds : null, as: 'dec' },
 ];
 const PF = Object.fromEntries(PFIELDS.map(f => [f.k, f]));
-const PV_DEFAULT = { mode: 'cards', fields: ['games', 'wins', 'win_rate', 'hit_rate', 'best_streak', 'last_played'], sort: 'games', dir: 'desc' };
+const PV_DEFAULT = { mode: 'cards', kind: '', fields: ['games', 'wins', 'win_rate', 'hit_rate', 'best_streak', 'last_played'], sort: 'games', dir: 'desc' };
+// Game-type filter, shared by the Players page and each player's page ('' = all games)
+const scopeOf = p => PV.kind ? p[PV.kind] : p;
+const fieldShown = f => !PV.kind || f.group === 'All games' || f.group === KINDS[PV.kind].title;
+const kindChips = () => `<div class="seg" role="group" aria-label="Game type">${[['', 'All games'], ...Object.entries(KINDS).map(([k, v]) => [k, v.title])]
+  .map(([k, t]) => `<button type="button" data-pkind="${k}" aria-pressed="${(PV.kind || '') === k}">${t}</button>`).join('')}</div>`;
+const handle = p => `<span class="handle">@${esc(p.username)}</span>`;
 let PV = (() => {
   try { const v = { ...PV_DEFAULT, ...JSON.parse(localStorage.getItem('playersView') || '{}') };
     v.fields = v.fields.filter(k => PF[k]); if (v.sort !== 'name' && !PF[v.sort]) v.sort = 'games'; return v; }
@@ -756,44 +802,51 @@ async function showPlayers() {
   try { profiles = await api('GET', '/api/profiles'); } catch (e) { toast(e.message); return; }
   const groups = [...new Set(PFIELDS.map(f => f.group))];
   app.innerHTML = `
-    <header><a class="btn" href="#">← Games</a>${brand('Players')}</header>
+    <header>${backBtn('#', 'Games')}${brand('Players')}<span class="spacer"></span><button type="button" class="btn primary" id="newp">+ New player</button></header>
+    <div class="panel newp" id="newpform" hidden></div>
     <div class="panel">
       <h2>Players <span class="hi">· ખેલાડી</span></h2>
       ${profiles.length ? `<div class="pbar">
+        ${kindChips()}
         <div class="seg" role="group" aria-label="View">
           <button type="button" data-mode="cards">▦ Cards</button><button type="button" data-mode="list">☰ List</button></div>
         <label class="row" style="gap:6px">Sort by <select id="psort">
           <option value="name">Name</option>${PFIELDS.map(f => `<option value="${f.k}">${f.label}</option>`).join('')}</select></label>
         <button type="button" class="btn" id="pdir"></button>
         <details class="fieldpick"><summary class="btn">Fields <span id="fcount"></span> ▾</summary>
-          <div class="fpanel">${groups.map(g => `<div class="fgroup"><b>${g}</b>${PFIELDS.filter(f => f.group === g).map(f =>
+          <div class="fpanel">${groups.map(g => `<div class="fgroup" data-group="${g}"><b>${g}</b>${PFIELDS.filter(f => f.group === g).map(f =>
             `<label><input type="checkbox" data-field="${f.k}"> ${f.label}</label>`).join('')}</div>`).join('')}
             <div class="row" style="grid-column:1/-1"><button type="button" class="btn" id="freset">Reset to default</button></div></div>
         </details>
       </div>
       <div id="pbody"></div>
-      <p class="hint" style="margin:16px 0 0">Everyone who has played is saved here. Start a new game and tap their name to add them.</p>`
-      : `<div class="empty"><div class="big emo">👥</div><p>No players yet.<br>They're saved here once you start a game.</p></div>`}
+      <p class="hint" style="margin:16px 0 0">Everyone who has played is saved here, and you can add people with <b>+ New player</b>. Start a new game and tap their name to add them.</p>`
+      : `<div class="empty"><div class="big emo">👥</div><p>No players yet.<br>Add one with <b>+ New player</b>, or start a game.</p></div>`}
     </div>`;
+  document.getElementById('newp').onclick = () => newPlayerForm();
   if (!profiles.length) return;
 
   const body = document.getElementById('pbody');
   const draw = () => {
     savePV();
     app.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === PV.mode));
+    app.querySelectorAll('[data-pkind]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pkind === (PV.kind || '')));
+    app.querySelectorAll('.fgroup[data-group]').forEach(g => g.hidden = !!PV.kind && g.dataset.group !== 'All games' && g.dataset.group !== KINDS[PV.kind].title);
     document.getElementById('psort').value = PV.sort;
     document.getElementById('pdir').textContent = PV.sort === 'name' ? (PV.dir === 'asc' ? '↑ A to Z' : '↓ Z to A') : (PV.dir === 'asc' ? '↑ Low to high' : '↓ High to low');
     app.querySelectorAll('[data-field]').forEach(c => c.checked = PV.fields.includes(c.dataset.field));
     document.getElementById('fcount').textContent = `(${PV.fields.length})`;
-    const fields = PV.fields.map(k => PF[k]), list = sortedProfiles();
+    const fields = PV.fields.map(k => PF[k]).filter(fieldShown);
+    const list = sortedProfiles().filter(p => !PV.kind || p[PV.kind].games);
+    if (!list.length) { body.innerHTML = `<div class="empty"><p>Nobody has played ${KINDS[PV.kind].title} yet.</p></div>`; return; }
     const arrow = k => PV.sort === k ? (PV.dir === 'asc' ? ' ↑' : ' ↓') : '';
     body.innerHTML = PV.mode === 'list' ? `<div class="sheet-wrap"><table class="sheet ptable">
         <thead><tr><th>#</th><th data-sort="name" style="text-align:left">Player${arrow('name')}</th>${fields.map(f => `<th data-sort="${f.k}" title="Sort by ${f.label}">${f.label}${arrow(f.k)}</th>`).join('')}</tr></thead>
         <tbody>${list.map((p, i) => `<tr data-prof="${p.id}"><td class="lbl">${i + 1}</td>
-          <td style="text-align:left"><a class="plink" href="#/players/${p.id}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}</a></td>
+          <td style="text-align:left"><a class="plink" href="#/players/${p.id}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}</a> ${handle(p)}</td>
           ${fields.map(f => `<td class="num ${PV.sort === f.k ? 'sorted' : ''}">${fmtField(f, p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       : `<div class="pgrid">${list.map(p => `<a class="pcard-link" href="#/players/${p.id}"><span class="em emo">${esc(p.emoji || '🙂')}</span>
-          <span style="min-width:0"><b>${esc(p.name)}</b>${fields.map(f => `<small class="${PV.sort === f.k ? 'sorted' : ''}">${f.label}: <b>${fmtField(f, p)}</b></small>`).join('')}</span></a>`).join('')}</div>`;
+          <span style="min-width:0"><b>${esc(p.name)}</b><small>${handle(p)}${p.nickname ? ` · “${esc(p.nickname)}”` : ''}</small>${fields.map(f => `<small class="${PV.sort === f.k ? 'sorted' : ''}">${f.label}: <b>${fmtField(f, p)}</b></small>`).join('')}</span></a>`).join('')}</div>`;
     body.querySelectorAll('[data-sort]').forEach(th => th.onclick = () => {
       const k = th.dataset.sort;
       if (PV.sort === k) PV.dir = PV.dir === 'asc' ? 'desc' : 'asc'; else { PV.sort = k; PV.dir = k === 'name' ? 'asc' : 'desc'; }
@@ -802,6 +855,7 @@ async function showPlayers() {
     body.querySelectorAll('tr[data-prof]').forEach(tr => tr.onclick = () => location.hash = `#/players/${tr.dataset.prof}`);
   };
   app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { PV.mode = b.dataset.mode; draw(); });
+  app.querySelectorAll('[data-pkind]').forEach(b => b.onclick = () => { PV.kind = b.dataset.pkind; draw(); });
   document.getElementById('psort').onchange = e => { PV.sort = e.target.value; PV.dir = PV.sort === 'name' ? 'asc' : 'desc'; draw(); };
   document.getElementById('pdir').onclick = () => { PV.dir = PV.dir === 'asc' ? 'desc' : 'asc'; draw(); };
   app.querySelectorAll('[data-field]').forEach(c => c.onchange = () => {
@@ -811,33 +865,84 @@ async function showPlayers() {
   draw();
 }
 
+// The name / username / nickname / note form, for a new player or editing one
+const slug = n => (n.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'player').padEnd(3, '0');
+function profileForm(p, emoji) {
+  return `<div class="pform">
+    <div class="field"><label>Emoji</label><button type="button" class="emo-btn emo" id="pf-emo">${esc(emoji)}</button></div>
+    <div class="field"><label for="pf-name">Name</label><input type="text" id="pf-name" value="${esc(p.name || '')}" placeholder="Yash" maxlength="40"></div>
+    <div class="field"><label for="pf-user">Username</label><span class="uname"><span>@</span><input type="text" id="pf-user" value="${esc(p.username || '')}" placeholder="yashk" maxlength="20" autocapitalize="none" spellcheck="false"></span></div>
+    <div class="field"><label for="pf-nick">Nickname <span class="muted" style="font-weight:400">· optional</span></label><input type="text" id="pf-nick" value="${esc(p.nickname || '')}" placeholder="Chhotu" maxlength="30"></div>
+    <div class="field wide"><label for="pf-note">Note <span class="muted" style="font-weight:400">· optional</span></label><input type="text" id="pf-note" value="${esc(p.note || '')}" placeholder="Cousin from Surat" maxlength="200"></div>
+    <div class="acts"><button type="button" class="btn primary" id="pf-ok">Save</button><button type="button" class="btn ghost" id="pf-no">Cancel</button>
+      <span class="hint">The username tells apart people with the same name: letters, numbers, _ or ., 3 to 20 long.</span></div>
+    <div class="err" id="pf-err" style="grid-column:1/-1"></div>
+  </div>`;
+}
+function wireProfileForm(box, start, onSave, onCancel) {
+  let emoji = start.emoji || '🙂', userTouched = !!start.username;
+  const $ = id => box.querySelector('#' + id);
+  const name = $('pf-name'), user = $('pf-user');
+  name.oninput = () => { if (!userTouched) user.placeholder = slug(name.value || 'player'); };
+  user.oninput = () => { userTouched = true; };
+  $('pf-emo').onclick = e => openPicker(e.currentTarget, emoji, [], em => { emoji = em; $('pf-emo').textContent = em; });
+  $('pf-no').onclick = onCancel;
+  $('pf-ok').onclick = async () => {
+    $('pf-err').textContent = '';
+    const body = { name: name.value.trim(), username: user.value.trim() || (start.username ? start.username : ''), emoji,
+                   nickname: $('pf-nick').value, note: $('pf-note').value };
+    if (!body.username) delete body.username;   // the app makes one from the name
+    try { await onSave(body); } catch (e) { $('pf-err').textContent = e.message; }
+  };
+  name.focus();
+}
+function newPlayerForm() {
+  const box = document.getElementById('newpform');
+  box.hidden = false;
+  const emoji = nextProfileEmoji();
+  box.innerHTML = `<h2>New player <span class="hi">· નવો ખેલાડી</span></h2>${profileForm({}, emoji)}`;
+  wireProfileForm(box, { emoji }, async body => {
+    const p = await api('POST', '/api/profiles', body);
+    toast(`${p.name} (@${p.username}) added`); location.hash = `#/players/${p.id}`;
+  }, () => { box.hidden = true; });
+  box.scrollIntoView({ block: 'nearest' });
+}
+const nextProfileEmoji = () => EMOJI_CHOICES.find(e => !profiles.some(p => p.emoji === e)) || '🙂';
+
 async function showProfile(id) {
   setTheme(null); G = null; if (chart) { chart.destroy(); chart = null; }
   try { profiles = await api('GET', '/api/profiles'); } catch (e) { toast(e.message); return; }
   const p = profiles.find(x => x.id === id);
   if (!p) { toast('Player not found'); location.hash = '#/players'; return; }
-  const j = p.judgement, k = p.kaadi_tiri, c = p.cambo;
+  const j = p.judgement, k = p.kaadi_tiri, c = p.cambo, sc = scopeOf(p), only = kind => !PV.kind || PV.kind === kind;
+  const history = p.history.filter(h => only(h.kind));
+  const sameName = profiles.filter(x => x !== p && x.name.toLowerCase() === p.name.toLowerCase());
   const placeHtml = h => !h.played ? '<span class="muted">Not started</span>'
     : h.won ? '<span class="place">🏆 Won</span>'
     : `<span class="place">${['', '🥇', '🥈', '🥉'][h.place] || ''} ${ordinal(h.place)}</span> <span class="muted">of ${h.of}${h.finished ? '' : ' so far'}</span>`;
   app.innerHTML = `
-    <header><a class="btn" href="#/players">← Players</a>${brand(esc(p.name))}</header>
+    <header>${backBtn('#/players', 'Players')}${brand(esc(p.name))}<span class="spacer"></span>${kindChips()}</header>
     <div class="prof">
-      <div class="panel pwho">
+      <div class="panel pwho" id="pcard">
         <button type="button" class="emo-btn emo big-emo" id="pemo" title="Change emoji">${esc(p.emoji || '🙂')}</button>
-        <div id="pname"><h1 class="display">${esc(p.name)}</h1></div>
-        <button type="button" class="btn ghost" id="rename">✎ Rename</button>
+        <div><h1 class="display">${esc(p.name)}</h1>${handle(p)}</div>
+        ${p.nickname ? `<p class="about">Also called <b>${esc(p.nickname)}</b></p>` : ''}
+        ${p.note ? `<p class="about">${esc(p.note)}</p>` : ''}
+        ${sameName.length ? `<p class="about">Not to be confused with ${sameName.map(x => `<a href="#/players/${x.id}">${esc(x.name)} @${esc(x.username)}</a>`).join(', ')}</p>` : ''}
+        <div class="row" style="justify-content:center"><button type="button" class="btn ghost" id="pedit">✎ Edit</button>
+          ${p.games ? '' : '<button type="button" class="btn ghost danger" id="pdel">Delete</button>'}</div>
         <div class="tiles">
-          ${tile(p.games, 'games played')}
-          ${tile(p.wins, 'wins')}
-          ${tile(pct(p.wins, p.finished), `won (of ${plural(p.finished, 'finished game')})`)}
-          ${tile(shortDate(p.last_played), 'last played')}
+          ${tile(sc.games, PV.kind ? `${KINDS[PV.kind].title} games` : 'games played')}
+          ${tile(sc.wins, 'wins')}
+          ${tile(pct(sc.wins, sc.finished || 0), `won (of ${plural(sc.finished || 0, 'finished game')})`)}
+          ${tile(shortDate(sc.last_played), 'last played')}
+          ${tile(shortDate(p.joined), 'added')}
         </div>
         <p class="hint" style="margin:0">The emoji is used for ${esc(p.name)} in new games.</p>
       </div>
       <div class="panel">
         <h2>Record <span class="hi">· રેકોર્ડ</span></h2>
-        ${j.games ? `<div class="kstat"><h3 class="display">♠ Judgement <span class="hi">${plural(j.games, 'game')}</span></h3><div class="tiles">
+        ${j.games && only('judgement') ? `<div class="kstat"><h3 class="display">♠ Judgement <span class="hi">${plural(j.games, 'game')}</span></h3><div class="tiles">
           ${tile(j.wins, 'wins')}
           ${tile(pct(j.hits, j.rounds), `calls made (${j.hits} of ${j.rounds})`)}
           ${tile(j.best_streak ? `🔥 ${j.best_streak}` : 0, 'best hit streak', j.best_streak_in)}
@@ -846,7 +951,7 @@ async function showProfile(id) {
           ${tile(j.best_game, 'best finished game', j.best_game_in)}
           ${tile(j.best_round, 'best round', j.best_round_in)}
         </div></div>` : ''}
-        ${k.games ? `<div class="kstat"><h3 class="display">♣ Kaadi Tiri <span class="hi">${plural(k.games, 'game')} · ${plural(k.hands, 'hand')}</span></h3><div class="tiles">
+        ${k.games && only('kaadi_tiri') ? `<div class="kstat"><h3 class="display">♣ Kaadi Tiri <span class="hi">${plural(k.games, 'game')} · ${plural(k.hands, 'hand')}</span></h3><div class="tiles">
           ${tile(k.wins, 'wins')}
           ${tile(k.bids, 'times bid')}
           ${tile(pct(k.bids_won, k.bids), `bids won (${k.bids_won} of ${k.bids})`)}
@@ -854,28 +959,30 @@ async function showProfile(id) {
           ${tile(k.partner, 'times a partner')}
           ${tile(k.points, 'total points')}
         </div></div>` : ''}
-        ${c.games ? `<div class="kstat"><h3 class="display">◆ Cambo <span class="hi">${plural(c.games, 'game')} · ${plural(c.rounds, 'round')}</span></h3><div class="tiles">
+        ${c.games && only('cambo') ? `<div class="kstat"><h3 class="display">◆ Cambo <span class="hi">${plural(c.games, 'game')} · ${plural(c.rounds, 'round')}</span></h3><div class="tiles">
           ${tile(c.wins, 'wins')}
           ${tile(c.calls, 'Cambo calls')}
           ${tile(pct(c.calls_won, c.calls), `calls made (${c.calls_won} of ${c.calls})`)}
           ${tile(c.rounds ? (c.points / c.rounds).toFixed(1) : null, 'points per round (lower is better)')}
         </div></div>` : ''}
-        ${p.games ? '' : `<div class="empty"><p>No games yet.</p></div>`}
+        ${sc.games ? '' : `<div class="empty"><p>No ${PV.kind ? KINDS[PV.kind].title + ' ' : ''}games yet.</p></div>`}
       </div>
     </div>
     <div class="panel">
       <h2>Games <span class="hi">· રમતો</span></h2>
-      ${p.history.map(h => `<div class="game-item">
+      ${history.map(h => `<div class="game-item">
         <span class="emo" style="font-size:26px">${esc(h.emoji || p.emoji || '🙂')}</span>
         <div style="flex:1; min-width:0">
           <a class="title" href="#/game/${h.game_id}">${esc(h.name)}</a>
           <div class="meta"><b>${KINDS[h.kind].title}</b> · ${shortDate(h.date)} · ${h.kind === 'kaadi_tiri' ? plural(h.played, 'hand') : plural(h.played, 'round')}</div>
         </div>
         <div style="text-align:right"><div>${placeHtml(h)}</div><div class="meta num">${h.total} points</div></div>
-        <button type="button" class="btn ghost sm-btn" data-notme="${h.game_id}:${h.player_id}" title="The ${esc(p.name)} in this game is a different person">Not ${esc(p.name)}?</button>
+        <button type="button" class="btn ghost sm-btn" data-notme="${h.game_id}:${h.player_id}" title="The ${esc(p.name)} in this game is a different person">Not this ${esc(p.name)}?</button>
       </div>
-      <div class="relink" id="relink-${h.player_id}" hidden></div>`).join('') || '<div class="empty"><p>No games yet.</p></div>'}
+      <div class="relink" id="relink-${h.player_id}" hidden></div>`).join('') || `<div class="empty"><p>No ${PV.kind ? KINDS[PV.kind].title + ' ' : ''}games yet.</p></div>`}
     </div>`;
+
+  app.querySelectorAll('[data-pkind]').forEach(b => b.onclick = () => { PV.kind = b.dataset.pkind; savePV(); showProfile(p.id); });
 
   // A different person with the same name: move this game to another saved player, or a new one
   app.querySelectorAll('[data-notme]').forEach(b => b.onclick = () => {
@@ -883,18 +990,21 @@ async function showProfile(id) {
     const box = document.getElementById(`relink-${pid}`);
     if (!box.hidden) { box.hidden = true; return; }
     box.hidden = false;
+    const others = profiles.filter(x => x.id !== p.id).sort((a, b) => (b.name.toLowerCase() === p.name.toLowerCase()) - (a.name.toLowerCase() === p.name.toLowerCase()) || a.name.localeCompare(b.name));
     box.innerHTML = `<div class="row">Who was it in <b>${esc(h.name)}</b>?
-        <select id="rl-${pid}"><option value="">A new player…</option>${profiles.filter(x => x.id !== p.id).map(x => `<option value="${x.id}">${esc(x.emoji || '')} ${esc(x.name)}</option>`).join('')}</select>
-        <input type="text" id="rln-${pid}" placeholder="Name, e.g. ${esc(p.name)} K" aria-label="New player's name">
+        <select id="rl-${pid}"><option value="">A new player…</option>${others.map(x => `<option value="${x.id}">${esc(x.emoji || '')} ${esc(x.name)} @${esc(x.username)}</option>`).join('')}</select>
+        <input type="text" id="rln-${pid}" value="${esc(p.name)}" aria-label="New player's name" style="width:140px">
+        <span class="uname" id="rlu-wrap-${pid}"><span>@</span><input type="text" id="rlu-${pid}" placeholder="${esc(slug(p.name))}k" aria-label="New player's username" style="width:120px" autocapitalize="none" spellcheck="false"></span>
         <button class="btn primary" id="rlok-${pid}">Move</button><button class="btn ghost" id="rlno-${pid}">Cancel</button></div>
-      <p class="hint" style="margin:6px 0 0">That game moves to their record and shows their name. ${esc(p.name)}'s other games stay as they are.</p>`;
-    const sel = document.getElementById(`rl-${pid}`), nm = document.getElementById(`rln-${pid}`);
-    sel.onchange = () => { nm.hidden = !!sel.value; };
-    nm.focus();
+      <p class="hint" style="margin:6px 0 0">That game moves to their record and shows their name. ${esc(p.name)}'s other games stay as they are. Give a new player a username, e.g. @${esc(slug(p.name))}k.</p>`;
+    const sel = document.getElementById(`rl-${pid}`), nm = document.getElementById(`rln-${pid}`), un = document.getElementById(`rlu-${pid}`);
+    sel.onchange = () => { nm.hidden = !!sel.value; document.getElementById(`rlu-wrap-${pid}`).hidden = !!sel.value; };
+    un.focus();
     document.getElementById(`rlno-${pid}`).onclick = () => { box.hidden = true; };
     document.getElementById(`rlok-${pid}`).onclick = async () => {
       try {
-        const to = await api('PUT', `/api/games/${gid}/players/${pid}/profile`, sel.value ? { profile_id: +sel.value } : { new_name: nm.value });
+        const to = await api('PUT', `/api/games/${gid}/players/${pid}/profile`,
+          sel.value ? { profile_id: +sel.value } : { new_name: nm.value, new_username: un.value || undefined });
         toast(`${h.name} moved to ${to.name}`); showProfile(p.id);
       } catch (e) { toast(e.message); }
     };
@@ -906,17 +1016,18 @@ async function showProfile(id) {
   };
   const pe = document.getElementById('pemo');
   pe.onclick = () => openPicker(pe, p.emoji, [], em => { closePicker(); save({ emoji: em }); });
-  document.getElementById('rename').onclick = e => {
-    e.target.hidden = true;
-    const box = document.getElementById('pname');
-    box.innerHTML = `<div class="row" style="justify-content:center"><input type="text" id="newname" value="${esc(p.name)}" aria-label="New name">
-      <button class="btn primary" id="okname">Save</button><button class="btn ghost" id="noname">Cancel</button></div>
-      <p class="hint" style="margin:6px 0 0">Also renames ${esc(p.name)} in all saved games.</p>`;
-    const inp = document.getElementById('newname'); inp.focus(); inp.select();
-    const ok = () => inp.value.trim() && inp.value.trim() !== p.name ? save({ name: inp.value.trim() }) : showProfile(p.id);
-    document.getElementById('okname').onclick = ok;
-    document.getElementById('noname').onclick = () => showProfile(p.id);
-    inp.onkeydown = ev => { if (ev.key === 'Enter') ok(); if (ev.key === 'Escape') showProfile(p.id); };
+  document.getElementById('pedit').onclick = () => {
+    const card = document.getElementById('pcard');
+    card.classList.remove('pwho');
+    card.innerHTML = `<h2>Edit ${esc(p.name)}</h2>${profileForm(p, p.emoji || '🙂')}
+      <p class="hint" style="margin:10px 0 0">Changing the name also changes it in all of ${esc(p.name)}'s saved games.</p>`;
+    wireProfileForm(card, p, async body => { await api('PUT', `/api/profiles/${p.id}`, body); toast('Saved ✓'); showProfile(p.id); }, () => showProfile(p.id));
+  };
+  const del = document.getElementById('pdel');
+  if (del) del.onclick = async () => {
+    if (!confirm(`Delete ${p.name} (@${p.username})? They have no games, so no scores are lost.`)) return;
+    try { await api('DELETE', `/api/profiles/${p.id}`); toast(`${p.name} deleted`); location.hash = '#/players'; }
+    catch (e) { toast(e.message); }
   };
 }
 
@@ -927,12 +1038,14 @@ async function openGame(id) {
   setTheme(G.game.kind);
   if (G.game.kind === 'kaadi_tiri') { ktReset(); renderKT(); return; }
   if (G.game.kind === 'cambo') { cbReset(); renderCB(); return; }
-  selNo = currentRound()?.round_no ?? G.rounds[G.rounds.length - 1].round_no;
+  selNo = currentRound()?.round_no ?? (G.game.ended && lastDoneRound() || G.rounds[G.rounds.length - 1]).round_no;
   renderGame();
 }
 
 const isDone = r => G.players.every(p => r.entries[p.id]?.tricks != null);
-const currentRound = () => G.rounds.find(r => !isDone(r));
+// The round being played; none once every round is done or the game was ended early
+const currentRound = () => G.game.ended ? undefined : G.rounds.find(r => !isDone(r));
+const lastDoneRound = () => [...G.rounds].reverse().find(isDone);
 const pById = id => G.players.find(p => p.id === +id);
 const pBySeat = s => G.players.find(p => p.seat === s);
 const emojiOf = p => p.emoji || DEFAULT_EMOJIS[p.seat % DEFAULT_EMOJIS.length];
@@ -991,14 +1104,17 @@ function renderGame() {
   // One set = the full 1 → n → 1 run; more can be added to the same game
   const n = G.game.max_cards, setSize = 2 * n - (G.game.repeat_peak ? 0 : 1);
   const lastSetUnused = G.rounds.length > setSize && G.rounds.slice(-setSize).every(x => Object.values(x.entries).every(e => e.bid == null));
-  const state = cur && cur.round_no === r.round_no ? 'now playing' : isDone(r) ? 'done' : 'upcoming';
+  const ended = !!G.game.ended;
+  const state = cur && cur.round_no === r.round_no ? 'now playing' : isDone(r) ? 'done' : ended ? 'not played' : 'upcoming';
 
   app.innerHTML = `
     <header>
-      <a class="btn" href="#">← Games</a>
+      ${backBtn('#', 'Games')}
       ${brand(esc(G.game.name), 'judgement')}
       <span class="spacer"></span>
-      <span class="sub">${doneCount} of ${G.rounds.length} rounds played · miss = ${G.game.miss_rule === 'negative' ? 'minus' : '0'}</span>
+      <span class="sub">${ended ? `Ended after ${doneCount} of ${G.rounds.length} rounds` : `${doneCount} of ${G.rounds.length} rounds played`} · miss = ${G.game.miss_rule === 'negative' ? 'minus' : '0'}</span>
+      ${ended ? '<button type="button" class="btn" data-resume>▶ Resume game</button>'
+        : cur && doneCount ? '<button type="button" class="btn" id="endgame" title="Stop here: the standings after the last finished round are final">■ End game</button>' : ''}
       <button type="button" class="btn" data-addset title="Play 1 → ${n} → 1 again in this game">+ Add ${setSize} more rounds</button>
       <button type="button" class="btn ghost" data-copygame="${G.game.id}" title="New game with the same players and settings">⧉ Copy game</button>
     </header>
@@ -1030,7 +1146,12 @@ function renderGame() {
         ${cur && cur.round_no !== r.round_no ? `<button class="btn" id="gocur" style="align-self:flex-start">Jump to current round (${cur.round_no})</button>` : ''}
       </div>
 
-      <div class="panel entry-panel">
+      ${ended && !isDone(r) ? `<div class="panel entry-panel">
+        <h2>Round ${r.round_no} <span class="hi">· not played</span></h2>
+        <div class="empty"><div class="big emo">🏁</div>
+          <p>This game was ended after round ${lastDoneRound().round_no}, so round ${r.round_no} wasn't played.</p>
+          <button type="button" class="btn primary" data-resume>▶ Resume game</button></div>
+      </div>` : `<div class="panel entry-panel">
         <h2>Hands asked &amp; won <span class="hi">· બોલ્યા અને બન્યા</span></h2>
         <div class="sheet-wrap"><table class="entry">
           <thead><tr><th>#</th><th>Player</th><th>Asked<span class="hi">બોલ્યા</span></th><th>Won<span class="hi">બન્યા</span></th><th class="r">Round</th><th class="r">Total</th></tr></thead>
@@ -1053,12 +1174,14 @@ function renderGame() {
           <button class="btn primary" id="saveRound">Save round ✓</button>
           ${Object.keys(r.entries).length ? '<button class="btn ghost" id="clearRound">Clear round</button>' : ''}
         </div>
-      </div>
+      </div>`}
 
       <div class="panel lb">
         <h2>${cur ? 'Leaderboard' : 'Final standings'} <span class="hi">· ${cur ? 'કોણ આગળ?' : 'પરિણામ'}</span></h2>
-        ${!cur ? `<div class="winner"><div class="trophy emo">🏆</div><div class="display">${esc(ranked[0].name)} jitya!</div><div class="muted">${final[ranked[0].id]} points</div>
-          <button type="button" class="btn primary" data-addset style="margin-top:12px">Haju ramiye · Play ${setSize} more rounds</button></div>` : ''}
+        ${!cur ? `<div class="winner"><div class="trophy emo">🏆</div><div class="display">${esc(ranked[0].name)} jitya!</div><div class="muted">${final[ranked[0].id]} points${ended ? ` · ended after round ${lastDoneRound().round_no} of ${G.rounds.length}` : ''}</div>
+          <div class="row" style="justify-content:center; margin-top:12px">
+            ${ended ? '<button type="button" class="btn primary" data-resume>▶ Resume game</button>' : ''}
+            <button type="button" class="btn ${ended ? '' : 'primary'}" data-addset>Haju ramiye · Play ${setSize} more rounds</button></div></div>` : ''}
         <ol>${ranked.map((p, i) => {
           const d = lastDone ? lastDone.entries[p.id].score : null;
           const rk = doneCount && i < 3 ? RANKS[i] : null;
@@ -1126,6 +1249,21 @@ function renderGame() {
       if (!cur) scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) { toast(e.message); b.disabled = false; }
   });
+  // End the game early, or pick it back up
+  const eg = document.getElementById('endgame');
+  if (eg) eg.onclick = async () => {
+    const ld = lastDoneRound();
+    if (!confirm(`End "${G.game.name}" now?\n\nThe standings after round ${ld.round_no} are final and the other ${G.rounds.length - ld.round_no} rounds won't be played. You can resume it later.`)) return;
+    try {
+      G = await api('POST', `/api/games/${G.game.id}/end`); selNo = ld.round_no; renderGame();
+      const { final: f } = totals(); const hi = Math.max(...Object.values(f));
+      toast(`Ramat puri! 🏆 ${G.players.filter(p => f[p.id] === hi).map(p => p.name).join(' & ')} jitya`, 5000); petals();
+    } catch (e) { toast(e.message); }
+  };
+  app.querySelectorAll('[data-resume]').forEach(b => b.onclick = async () => {
+    try { G = await api('DELETE', `/api/games/${G.game.id}/end`); selNo = currentRound()?.round_no ?? selNo; renderGame(); toast('Game resumed. Chalo ramiye! 🃏'); scrollTo({ top: 0, behavior: 'smooth' }); }
+    catch (e) { toast(e.message); }
+  });
   const rs = document.getElementById('rmset');
   if (rs) rs.onclick = async () => {
     try {
@@ -1136,7 +1274,8 @@ function renderGame() {
   const gc = document.getElementById('gocur'); if (gc) gc.onclick = () => go(cur.round_no);
   app.querySelectorAll('.sheet tbody tr').forEach(tr => tr.onclick = () => go(+tr.dataset.round));
 
-  // Entry logic
+  // Entry logic (none for a round that wasn't played because the game was ended)
+  if (ended && !isDone(r)) { wireEmojiPills(renderGame); drawChart(after); return; }
   const panel = app.querySelector('.entry-panel');
   const val = (kind, pid) => { const v = panel.querySelector(`input[data-kind="${kind}"][data-pid="${pid}"]`).value; return v === '' ? null : +v; };
   const refresh = () => {
@@ -1418,7 +1557,7 @@ function renderKT() {
 
   app.innerHTML = `
     <header>
-      <a class="btn" href="#">← Games</a>
+      ${backBtn('#', 'Games')}
       ${brand(esc(G.game.name), 'kaadi_tiri')}
       <span class="spacer"></span>
       <span class="sub">${limit ? `${rounds.length} of ${limit}` : rounds.length} hand${(limit || rounds.length) === 1 ? '' : 's'} played</span>
@@ -1639,7 +1778,7 @@ function renderCB() {
 
   app.innerHTML = `
     <header>
-      <a class="btn" href="#">← Games</a>
+      ${backBtn('#', 'Games')}
       ${brand(esc(G.game.name), 'cambo')}
       <span class="spacer"></span>
       <span class="sub">${rounds.length} round${rounds.length === 1 ? '' : 's'} played · to ${target} · lowest wins</span>

@@ -9,6 +9,7 @@ The games are played with real cards at the table; this app is the score sheet. 
 ## Judgement
 
 - **Round setup** — cards go 1 → n → n → 1 (the peak round twice, optional). Trump rotates ♠ ♦ ♣ ♥, no no-trump round.
+- **End early** — **■ End game** stops a Judgement game after the last finished round: those standings are final and it counts as finished. **▶ Resume game** picks it back up, and finished rounds can still be fixed.
 - **More rounds** — add another full 1 → n → 1 set to the same game, during it or after it ends. Scores, trump and dealer order carry on; an added set can be removed until something is entered in it.
 - **Who goes first** — each round shows the dealer, the first player to call (left of the dealer), and the calling order.
 - **Hands asked** — every call starts at 0, so you only raise the players who asked for hands. The dealer is warned and blocked from the one call that would make the total equal the cards dealt.
@@ -39,16 +40,17 @@ The games are played with real cards at the table; this app is the score sheet. 
 - **Chart emojis** — pick an emoji for each player from ~190 (search by name, e.g. "chai" or "patang"), paste any emoji, or type initials. It marks their line on the score trend chart, and the leader gets a 👑. Change them mid-game from the buttons under the chart.
 - **Focus the chart** — click a name above the chart to show only that player, click again to show everyone; Ctrl-click (⌘-click) hides a player, and clicking a crossed-out name brings them back.
 - **Gujarati touch** — suit names Kali ♠, Charkat ♦, Fallai ♣, Laal ♥; Raja / Rani / Gulam on the leaderboard; Gujarati labels and Gujarati-English cheers; a marigold toran and petal shower for the winner.
+- **Back where you were** — the back button at the top returns to the page you came from (e.g. "← Dhruv" after opening a game from Dhruv's best streak), scrolled to the same spot.
 - **Saved in SQLite** — games persist in `~/Library/Application Support/Judgement/judgement.db`; quit any time and resume.
 
 ## Players
 
-- **Profiles** — everyone who has played is saved on the Players page, with their emoji. Open a player to see their record in each game: games, wins, Judgement calls made and best streak, Kaadi Tiri bids won and times a partner, Cambo calls, and every game they played with their finishing place.
-- **Quick setup** — when starting a game, tap saved players to fill the seats with their names and emojis.
-- **Cards or list** — view players as cards or as a table. Pick which stats to show under **Fields**, and sort by any of them (click a column heading in the list to sort, click again to flip). Your choice is remembered.
-- **Where the bests happened** — best hit streak, best finished game, best round and biggest bid won each link to the game they came from.
-- **Rename or change emoji** — on a player's page. Renaming also renames them in their saved games.
-- **Same name, different person** — on a player's page, click **Not <name>?** beside a game and pick who it really was, or make a new player (e.g. "Yash K"). That game moves to their record and shows their name. Pick them from the saved players when starting a game so it stays linked; a typed-in name is matched to the saved player with that name.
+- **Profiles** — everyone who has played is saved on the Players page. Each has a name, a unique **@username**, an emoji, and optionally a nickname and a note (e.g. "cousin from Surat"). Add someone with **+ New player**, or edit them from their page (a player with no games can be deleted).
+- **Same name, different person** — two players can share a name; the username tells them apart. On a player's page, click **Not this <name>?** beside a game to move it to the right person or to a new player.
+- **Records** — open a player to see their record in each game: games, wins, Judgement calls made and best streak, Kaadi Tiri bids won and times a partner, Cambo calls, and every game they played with their finishing place. Best streak, best game, best round and biggest bid won link to the game they came from.
+- **Filter by game** — All games / Judgement / Kaadi Tiri / Cambo, on the Players page and on each player's page.
+- **Cards or list** — view players as cards or as a table. Pick which stats to show under **Fields**, and sort by any of them (click a column heading in the list to sort, click again to flip). Your choices are remembered.
+- **Quick setup** — when starting a game, tap saved players to fill the seats (with their emoji, and their @username shown when names repeat). A typed-in name is matched to the saved player with that name; if several share it, you're asked to tap the right one.
 
 ## Run it
 
