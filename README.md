@@ -9,7 +9,7 @@ The games are played with real cards at the table; this app is the score sheet. 
 ## Judgement
 
 - **Round setup** — cards go 1 → n → n → 1 (the peak round twice, optional). Trump rotates ♠ ♦ ♣ ♥, no no-trump round.
-- **End early** — **■ End game** stops a Judgement game after the last finished round: those standings are final and it counts as finished. **▶ Resume game** picks it back up, and finished rounds can still be fixed.
+- **Stop / Resume** — every saved game has a round ■ button to stop it (the standings so far are final) and a ▶ button to pick it back up. Works for Judgement, Kaadi Tiri and Cambo; Judgement also has **■ End game** inside the game.
 - **More rounds** — add another full 1 → n → 1 set to the same game, during it or after it ends. Scores, trump and dealer order carry on; an added set can be removed until something is entered in it.
 - **Who goes first** — each round shows the dealer, the first player to call (left of the dealer), and the calling order.
 - **Hands asked** — every call starts at 0, so you only raise the players who asked for hands. The dealer is warned and blocked from the one call that would make the total equal the cards dealt.
@@ -46,6 +46,9 @@ The games are played with real cards at the table; this app is the score sheet. 
 ## Players
 
 - **Profiles** — everyone who has played is saved on the Players page. Each has a name, a unique **@username**, an emoji, and optionally a nickname and a note (e.g. "cousin from Surat"). Add someone with **+ New player**, or edit them from their page (a player with no games can be deleted).
+- **Player search** — click a name box to list every saved player (favorites first); type to search by name or @username, then pick with a click or ↑ ↓ Enter. Star ☆ players in that list or on their page to keep them as quick picks under **★ Favorites**.
+- **Same name, same game** — two people with the same name can play together if each is picked from the player list. Their @username then shows next to their name in that game (leaderboard, score sheet, chart); otherwise it only appears when you hover a name.
+- **One emoji per player** — a player's emoji comes from their profile and is the same in every game, old and new (and when copying a game). Change it on their page, in a game, or when setting up a game, and it changes everywhere.
 - **Same name, different person** — two players can share a name; the username tells them apart. On a player's page, click **Not this <name>?** beside a game to move it to the right person or to a new player.
 - **Records** — open a player to see their record in each game: games, wins, Judgement calls made and best streak, Kaadi Tiri bids won and times a partner, Cambo calls, and every game they played with their finishing place. Best streak, best game, best round and biggest bid won link to the game they came from.
 - **Filter by game** — All games / Judgement / Kaadi Tiri / Cambo, on the Players page and on each player's page.
