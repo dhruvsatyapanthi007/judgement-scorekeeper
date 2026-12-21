@@ -11,8 +11,8 @@ The games are played with real cards at the table; this app is the score sheet. 
 - **Round setup** — cards go 1 → n → n → 1 (the peak round twice, optional). Trump rotates ♠ ♦ ♣ ♥, no no-trump round.
 - **More rounds** — add another full 1 → n → 1 set to the same game, during it or after it ends. Scores, trump and dealer order carry on; an added set can be removed until something is entered in it.
 - **Who goes first** — each round shows the dealer, the first player to call (left of the dealer), and the calling order.
-- **Hands asked** — enter each player's call. The dealer is warned and blocked from the one call that would make the total equal the cards dealt.
-- **Hands won** — enter tricks after the round; the total must match the cards dealt.
+- **Hands asked** — every call starts at 0, so you only raise the players who asked for hands. The dealer is warned and blocked from the one call that would make the total equal the cards dealt.
+- **Hands won** — enter tricks after the round; the total must match the cards dealt. Once the players filled in add up to the cards dealt, everyone left blank is set to 0 (shown in grey).
 - **Scoring** — hit your call exactly and you score your call with a 5 appended (0 → 5, 3 → 35, 10 → 105). A miss scores 0 (or, optionally, minus that amount).
 - **Score sheet** — every round shows asked / won, the round score, and the running total beside it. Click a round to edit it.
 - **Leaderboard and trend chart** — ranked totals with the last round's change, and a line chart of running totals per round.
@@ -47,7 +47,8 @@ The games are played with real cards at the table; this app is the score sheet. 
 - **Quick setup** — when starting a game, tap saved players to fill the seats with their names and emojis.
 - **Cards or list** — view players as cards or as a table. Pick which stats to show under **Fields**, and sort by any of them (click a column heading in the list to sort, click again to flip). Your choice is remembered.
 - **Where the bests happened** — best hit streak, best finished game, best round and biggest bid won each link to the game they came from.
-- **Rename or change emoji** — on a player's page. Renaming also renames them in their saved games. Players are matched by name, so use the same spelling each time.
+- **Rename or change emoji** — on a player's page. Renaming also renames them in their saved games.
+- **Same name, different person** — on a player's page, click **Not <name>?** beside a game and pick who it really was, or make a new player (e.g. "Yash K"). That game moves to their record and shows their name. Pick them from the saved players when starting a game so it stays linked; a typed-in name is matched to the saved player with that name.
 
 ## Run it
 

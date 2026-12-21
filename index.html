@@ -132,9 +132,9 @@
   .pcard-link small { color: var(--muted); font-size: 13px; display: block; }
   .pcard-link small b { display: inline; font-size: 13px; color: var(--ink); }
   .prof { display: grid; grid-template-columns: 340px 1fr; gap: 20px; margin-bottom: 20px; align-items: start; }
-  .who { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .pwho { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
   .emo-btn.big-emo { font-size: 60px; width: 104px; height: 104px; border-radius: 28px; }
-  .who h1 { font-size: 34px; margin: 0; color: var(--maroon); line-height: 1.1; }
+  .pwho h1 { font-size: 34px; margin: 0; color: var(--maroon); line-height: 1.1; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; width: 100%; }
   .tile { background: var(--soft); border-radius: 12px; padding: 10px 12px; text-align: left; }
   .tile b { display: block; font-size: 24px; color: var(--maroon); font-variant-numeric: tabular-nums; line-height: 1.2; }
@@ -161,6 +161,8 @@
   .pcard-link small.sorted { border-radius: 6px; padding: 0 4px; margin-left: -4px; }
   .kstat h3 { margin: 0 0 10px; font-size: 20px; display: flex; gap: 8px; align-items: baseline; }
   .place { font-weight: 700; white-space: nowrap; }
+  .sm-btn { font-size: 12px; padding: 4px 10px; color: var(--muted); }
+  .relink { padding: 10px 12px 12px; margin: -4px 0 8px; background: var(--soft); border-radius: 12px; font-size: 14px; }
 
   /* Game layout */
   .top { display: grid; grid-template-columns: 1.05fr 1.6fr 1fr; gap: 18px; margin-bottom: 18px; }
@@ -207,6 +209,7 @@
   .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   .stepper:focus-within { border-color: var(--marigold); }
   .stepper.bad { border-color: var(--kumkum); background: var(--warn-bg); }
+  .stepper input[data-auto] { color: var(--muted); }
   .forbid { font-size: 12px; color: var(--kumkum); display: block; margin-top: 2px; font-weight: 500; }
   .status { display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; margin: 12px 0 8px; }
   .status .bad { color: var(--kumkum); font-weight: 700; }
@@ -581,14 +584,14 @@ async function showHome() {
   };
   // Saved players: tap to add them to the next empty seat (with their emoji), tap again to take them out
   const saved = document.getElementById('saved');
-  const inDraft = name => draftPlayers.findIndex(p => p.name.trim().toLowerCase() === name.toLowerCase());
+  const inDraft = prof => draftPlayers.findIndex(p => p.profile_id != null ? p.profile_id === prof.id : p.name.trim().toLowerCase() === prof.name.toLowerCase());
   const renderSaved = () => {
     if (!saved) return;
-    saved.innerHTML = `<span class="hint">Saved players:</span>` + profiles.map(p => `<button type="button" class="pchip" data-prof="${p.id}" aria-pressed="${inDraft(p.name) >= 0}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}</button>`).join('');
+    saved.innerHTML = `<span class="hint">Saved players:</span>` + profiles.map(p => `<button type="button" class="pchip" data-prof="${p.id}" aria-pressed="${inDraft(p) >= 0}"><span class="emo">${esc(p.emoji || '🙂')}</span> ${esc(p.name)}</button>`).join('');
   };
   saved?.addEventListener('click', e => {
     const b = e.target.closest('[data-prof]'); if (!b) return;
-    const p = profiles.find(x => x.id === +b.dataset.prof), at = inDraft(p.name);
+    const p = profiles.find(x => x.id === +b.dataset.prof), at = inDraft(p);
     if (at >= 0) {
       if (draftPlayers.length > 2) draftPlayers.splice(at, 1); else draftPlayers[at].name = '';
     } else {
@@ -597,7 +600,7 @@ async function showHome() {
       // Use their saved emoji unless a named player already has it; an empty seat holding it gets another
       const taken = draftPlayers.some((d, k) => k !== i && d.name.trim() && d.emoji === p.emoji);
       const emoji = p.emoji && !taken ? p.emoji : draftPlayers[i].emoji;
-      draftPlayers[i] = { name: p.name, emoji };
+      draftPlayers[i] = { name: p.name, emoji, profile_id: p.id };
       draftPlayers.forEach((d, k) => { if (k !== i && d.emoji === emoji) d.emoji = nextFreeEmoji(); });
     }
     renderPlayers();
@@ -616,7 +619,7 @@ async function showHome() {
     document.getElementById('preview').innerHTML =
       `<b>${rounds} rounds</b>: 1 → ${n}${peak ? ` → ${n}` : ''} → 1. Trump goes Kali ♠ · Charkat ♦ · Fallai ♣ · Laal ♥. Up to ${limit} cards each for ${names.length} players.`;
   };
-  plist.addEventListener('input', e => { if (e.target.dataset.i != null) { draftPlayers[+e.target.dataset.i].name = e.target.value; updateMeta(); renderSaved(); } });
+  plist.addEventListener('input', e => { if (e.target.dataset.i != null) { const d = draftPlayers[+e.target.dataset.i]; d.name = e.target.value; delete d.profile_id; updateMeta(); renderSaved(); } });
   plist.addEventListener('click', e => {
     const i = e.target.closest('[data-rm]')?.dataset.rm; if (i != null) { draftPlayers.splice(+i, 1); renderPlayers(); return; }
     const b = e.target.closest('[data-emo]');
@@ -651,13 +654,13 @@ async function showHome() {
 
   document.getElementById('create').onclick = async () => {
     const err = document.getElementById('err'); err.textContent = '';
-    const kept = draftPlayers.map((p, i) => ({ name: p.name.trim(), emoji: p.emoji, i })).filter(p => p.name);
+    const kept = draftPlayers.map((p, i) => ({ name: p.name.trim(), emoji: p.emoji, profile_id: p.profile_id, i })).filter(p => p.name);
     const minP = gameKind === 'kaadi_tiri' ? 3 : 2;
     if (kept.length < minP) { err.textContent = `Enter at least ${minP === 3 ? 'three' : 'two'} player names.`; return; }
     const dealerIdx = Math.max(0, kept.findIndex(p => p.i === +document.getElementById('dealer').value));
     try {
       const g = await api('POST', '/api/games', {
-        kind: gameKind, name: document.getElementById('gname').value, players: kept.map(({ name, emoji }) => ({ name, emoji })),
+        kind: gameKind, name: document.getElementById('gname').value, players: kept.map(({ name, emoji, profile_id }) => ({ name, emoji, profile_id })),
         first_dealer: dealerIdx, max_cards: +document.getElementById('maxc').value,
         repeat_peak: document.getElementById('peak').checked, miss_rule: document.getElementById('miss').value,
         target: +document.getElementById('target').value || 100, hands: +document.getElementById('hands').value || 10,
@@ -680,7 +683,7 @@ async function copyGame(id) {
   let g;
   try { g = await api('GET', `/api/games/${id}`); } catch (e) { toast(e.message); return; }
   gameKind = g.game.kind;
-  draftPlayers = g.players.map(p => ({ name: p.name, emoji: p.emoji || DEFAULT_EMOJIS[p.seat % DEFAULT_EMOJIS.length] }));
+  draftPlayers = g.players.map(p => ({ name: p.name, emoji: p.emoji || DEFAULT_EMOJIS[p.seat % DEFAULT_EMOJIS.length], profile_id: p.profile_id }));
   pendingCopy = { ...g.game, dealer: g.game.kind === 'judgement' && g.rounds.length ? g.rounds[0].dealer_seat : 0 };
   if (location.hash && location.hash !== '#') location.hash = ''; else showHome();
 }
@@ -820,7 +823,7 @@ async function showProfile(id) {
   app.innerHTML = `
     <header><a class="btn" href="#/players">← Players</a>${brand(esc(p.name))}</header>
     <div class="prof">
-      <div class="panel who">
+      <div class="panel pwho">
         <button type="button" class="emo-btn emo big-emo" id="pemo" title="Change emoji">${esc(p.emoji || '🙂')}</button>
         <div id="pname"><h1 class="display">${esc(p.name)}</h1></div>
         <button type="button" class="btn ghost" id="rename">✎ Rename</button>
@@ -869,8 +872,33 @@ async function showProfile(id) {
           <div class="meta"><b>${KINDS[h.kind].title}</b> · ${shortDate(h.date)} · ${h.kind === 'kaadi_tiri' ? plural(h.played, 'hand') : plural(h.played, 'round')}</div>
         </div>
         <div style="text-align:right"><div>${placeHtml(h)}</div><div class="meta num">${h.total} points</div></div>
-      </div>`).join('') || '<div class="empty"><p>No games yet.</p></div>'}
+        <button type="button" class="btn ghost sm-btn" data-notme="${h.game_id}:${h.player_id}" title="The ${esc(p.name)} in this game is a different person">Not ${esc(p.name)}?</button>
+      </div>
+      <div class="relink" id="relink-${h.player_id}" hidden></div>`).join('') || '<div class="empty"><p>No games yet.</p></div>'}
     </div>`;
+
+  // A different person with the same name: move this game to another saved player, or a new one
+  app.querySelectorAll('[data-notme]').forEach(b => b.onclick = () => {
+    const [gid, pid] = b.dataset.notme.split(':').map(Number), h = p.history.find(x => x.player_id === pid);
+    const box = document.getElementById(`relink-${pid}`);
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<div class="row">Who was it in <b>${esc(h.name)}</b>?
+        <select id="rl-${pid}"><option value="">A new player…</option>${profiles.filter(x => x.id !== p.id).map(x => `<option value="${x.id}">${esc(x.emoji || '')} ${esc(x.name)}</option>`).join('')}</select>
+        <input type="text" id="rln-${pid}" placeholder="Name, e.g. ${esc(p.name)} K" aria-label="New player's name">
+        <button class="btn primary" id="rlok-${pid}">Move</button><button class="btn ghost" id="rlno-${pid}">Cancel</button></div>
+      <p class="hint" style="margin:6px 0 0">That game moves to their record and shows their name. ${esc(p.name)}'s other games stay as they are.</p>`;
+    const sel = document.getElementById(`rl-${pid}`), nm = document.getElementById(`rln-${pid}`);
+    sel.onchange = () => { nm.hidden = !!sel.value; };
+    nm.focus();
+    document.getElementById(`rlno-${pid}`).onclick = () => { box.hidden = true; };
+    document.getElementById(`rlok-${pid}`).onclick = async () => {
+      try {
+        const to = await api('PUT', `/api/games/${gid}/players/${pid}/profile`, sel.value ? { profile_id: +sel.value } : { new_name: nm.value });
+        toast(`${h.name} moved to ${to.name}`); showProfile(p.id);
+      } catch (e) { toast(e.message); }
+    };
+  });
 
   const save = async body => {
     try { await api('PUT', `/api/profiles/${p.id}`, body); showProfile(p.id); }
@@ -1011,7 +1039,7 @@ function renderGame() {
             return `<tr data-pid="${p.id}" class="${p.seat === r.dealer_seat ? 'dealer-row' : ''}">
               <td class="muted">${i + 1}</td>
               <td><b>${pn(p)}</b> ${p.seat === r.dealer_seat ? '<span class="chip">Dealer</span>' : ''}${i === 0 ? ' <span class="chip first">1st</span>' : ''}</td>
-              <td>${stepper('bid', p.id, e.bid)}<span class="forbid" data-forbid="${p.id}"></span></td>
+              <td>${stepper('bid', p.id, e.bid ?? 0)}<span class="forbid" data-forbid="${p.id}"></span></td>
               <td>${stepper('tricks', p.id, e.tricks)}</td>
               <td class="r num" data-rs="${p.id}"></td>
               <td class="r num" data-tt="${p.id}"></td>
@@ -1149,17 +1177,28 @@ function renderGame() {
     document.getElementById('saveBids').disabled = !(allBids && bidsOk);
     document.getElementById('saveRound').disabled = !(allBids && bidsOk && allTr && trSum === r.cards);
   };
+  // Hands won: once the players filled in add up to the cards dealt, everyone still blank must have won 0.
+  // Those zeros are marked "auto" and cleared again if the total drops back below the cards.
+  const autoZero = () => {
+    const ins = [...panel.querySelectorAll('input[data-kind="tricks"]')];
+    const sum = ins.filter(i => i.value !== '' && !i.dataset.auto).reduce((a, i) => a + +i.value, 0);
+    ins.forEach(i => {
+      if (i.dataset.auto && sum < r.cards) { i.value = ''; delete i.dataset.auto; }
+      if (sum === r.cards && i.value === '') { i.value = 0; i.dataset.auto = '1'; }
+    });
+  };
+  const changed = inp => { delete inp.dataset.auto; if (inp.dataset.kind === 'tricks') autoZero(); refresh(); };
   panel.addEventListener('input', e => {
     if (e.target.matches('input[data-kind]')) {
       let v = e.target.value; if (v !== '') { v = Math.max(0, Math.min(r.cards, Math.floor(+v))); e.target.value = v; }
-      refresh();
+      changed(e.target);
     }
   });
   panel.addEventListener('click', e => {
     const b = e.target.closest('[data-step]'); if (!b) return;
     const inp = b.parentElement.querySelector('input');
-    const v = inp.value === '' ? (+b.dataset.step > 0 ? -1 : 1) : +inp.value;
-    inp.value = Math.max(0, Math.min(r.cards, v + +b.dataset.step)); refresh();
+    const v = inp.value === '' ? 0 : +inp.value;   // blank counts as 0: + gives 1, − gives 0
+    inp.value = Math.max(0, Math.min(r.cards, v + +b.dataset.step)); changed(inp);
   });
   // Enter jumps to the next input: down the "asked" column, then the "won" column
   const inputs = [...panel.querySelectorAll('input[data-kind="bid"]'), ...panel.querySelectorAll('input[data-kind="tricks"]')];
@@ -1195,8 +1234,10 @@ function renderGame() {
     renderGame();
   };
   refresh();
-  const firstEmpty = inputs.find(i => i.value === '');
-  if (firstEmpty && !isDone(r)) firstEmpty.focus({ preventScroll: true });
+  // Focus the first box to fill: the first call if nothing is saved yet, else the first blank "won"
+  const bidsSaved = Object.values(r.entries).some(e => e.bid != null);
+  const firstEmpty = bidsSaved ? inputs.find(i => i.value === '') : inputs[0];
+  if (firstEmpty && !isDone(r)) { firstEmpty.focus({ preventScroll: true }); firstEmpty.select(); }
 
   wireEmojiPills(renderGame);
 
